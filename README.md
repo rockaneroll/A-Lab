@@ -1,6 +1,6 @@
 # A-Lab
 
-Small physical experiments you can touch, drawn live in the browser. Open it at **https://rockaneroll.github.io/A-Lab/**
+Small physical experiments you can touch, drawn live in the browser. Open it at **https://alab.anthonyai.online/**
 
 The whole lab is one family of parallel lines on Duke blue. Nothing is drawn on top of them: a form is only where the lines bend and how heavy they are. Every page begins and ends as the same straight lines, so walking from one to the next looks like the lines rearranging themselves.
 
@@ -16,7 +16,8 @@ Everything is drawn by code: no 3D models, textures, recordings, dependencies or
 
 1. Press **Use this template** on GitHub.
 2. Edit `src/site.js`: the source link and the list of experiments. Replace the name A-Lab in the HTML pages. The colours and the distance between the lines are at the top of `src/style.css`.
-3. In **Settings > Pages**, deploy from the `main` branch, folder `/`.
+3. Delete `CNAME`, or put your own domain in it.
+4. In **Settings > Pages**, deploy from the `main` branch, folder `/`.
 
 ## Run it
 
