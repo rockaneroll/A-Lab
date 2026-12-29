@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waveless · A-Lab</title>
+  <meta name="description" content="The Meditations of Marcus Aurelius on a house beat. Every letter is lent, then given back.">
+  <meta name="theme-color" content="#b5b6b0">
+  <link rel="icon" href="../../assets/icon.svg">
+  <link rel="stylesheet" href="../../src/style.css">
+  <style>
+    body { --ground: #b5b6b0; --ink: #1c1f1e; }
+    .turned { --ground: #1c1f1e; --ink: #b5b6b0; }
+    header > *, footer { transition: opacity 1.5s; }
+    .playing header div { opacity: 0; pointer-events: none; }
+    .playing :is(header a, footer):not(:hover, :focus, :focus-within) { opacity: 0.55; }
+    footer button { flex: 1 1 5rem; max-width: 11rem; }
+  </style>
+  <script type="module" src="main.js"></script>
+</head>
+<body class="piece">
+  <canvas role="img" aria-label="A heap of letters at the foot of an empty page."></canvas>
+  <header>
+    <div>
+      <h1>Waveless</h1>
+      <p>Marcus Aurelius on a house beat. Tap letters, drag to filter.</p>
+    </div>
+    <a href="../../index.html">A-Lab</a>
+  </header>
+  <footer>
+    <button type="button" data-mix="acid" aria-pressed="false">Acid</button>
+    <button type="button" data-mix="deep" aria-pressed="false">Deep</button>
+    <button type="button" data-mix="dub" aria-pressed="false">Dub</button>
+  </footer>
+</body>
+</html>
