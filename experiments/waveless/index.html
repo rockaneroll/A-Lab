@@ -5,32 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Waveless · A-Lab</title>
   <meta name="description" content="The Meditations of Marcus Aurelius on a house beat. Every letter is lent, then given back.">
-  <meta name="theme-color" content="#b5b6b0">
+  <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
   <style>
-    body { --ground: #b5b6b0; --ink: #1c1f1e; }
-    .turned { --ground: #1c1f1e; --ink: #b5b6b0; }
-    header > *, footer { transition: opacity 1.5s; }
-    .playing header div { opacity: 0; pointer-events: none; }
-    .playing :is(header a, footer):not(:hover, :focus, :focus-within) { opacity: 0.55; }
-    footer button { flex: 1 1 5rem; max-width: 11rem; }
+    body { --pitch: 4px; }
+    @media (max-width: 600px), (max-height: 600px) { body { --pitch: 2.5px; } }
+    #names a:not(:first-child) { display: none; } /* the letters need the room */
+    #about:empty { visibility: hidden; }
   </style>
   <script type="module" src="main.js"></script>
 </head>
-<body class="piece">
-  <canvas role="img" aria-label="A heap of letters at the foot of an empty page."></canvas>
-  <header>
-    <div>
-      <h1>Waveless</h1>
-      <p>Marcus Aurelius on a house beat. Tap letters, drag to filter.</p>
-    </div>
-    <a href="../../index.html">A-Lab</a>
-  </header>
+<body>
+  <canvas role="img" aria-label="A passage in tall letters over a heap of flat ones, all drawn by bending the lines of the page."></canvas>
+  <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a><h1>Waveless</h1></nav>
   <footer>
-    <button type="button" data-mix="acid" aria-pressed="false">Acid</button>
-    <button type="button" data-mix="deep" aria-pressed="false">Deep</button>
-    <button type="button" data-mix="dub" aria-pressed="false">Dub</button>
+    <div class="controls">
+      <button type="button" data-mix="acid" aria-pressed="false">Acid</button>
+      <button type="button" data-mix="deep" aria-pressed="false">Deep</button>
+      <button type="button" data-mix="dub" aria-pressed="false">Dub</button>
+    </div>
+    <p id="about">Marcus Aurelius on a house beat. Tap letters, drag to filter.</p>
   </footer>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { amplitude, knock, modes, scatter, shake } from "../experiments/chladni/field.js";
+import { amplitude, knock, modes, scatter, shake, weigh } from "../experiments/chladni/field.js";
 
 function seeded(seed = 7) {
   return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -41,4 +41,13 @@ test("a knock clears the spot it hits and nothing beyond its reach", () => {
   }
   assert.ok(left < 5, `${left} grains left`);
   assert.ok(inside(grains));
+});
+
+test("sand is weighed where it lies, and an even spread weighs 32", () => {
+  const depth = new Uint8Array(100), even = Float32Array.from({ length: 800 }, (_, i) => (i % 2 ? ((i >> 1) % 10) + 0.5 : ((i / 20) | 0) % 10 + 0.5) / 10);
+  for (let i = 0; i < 60; i++) weigh(even, depth, 10);
+  assert.ok(depth.every((v) => v === 32), `${depth}`);
+  for (let i = 0; i < 60; i++) weigh(new Float32Array(800).fill(0.25), depth, 10);
+  assert.equal(depth[2 * 10 + 2], 255);
+  assert.equal(depth.filter(Boolean).length, 1);
 });

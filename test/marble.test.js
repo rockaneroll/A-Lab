@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { comb, disc, displace, drag, refine, toSvg } from "../experiments/marble/ink.js";
+import { comb, disc, displace, drag, refine, strand, toSvg } from "../experiments/marble/ink.js";
 
 function area(points) {
   let sum = 0;
@@ -25,7 +25,7 @@ test("a new drop makes room without shrinking the ink around it", () => {
 test("combing and drawing keep outlines finite, and combing keeps area", () => {
   let points = disc(100, 100, 60, 720);
   const before = area(points);
-  for (let i = 0; i < 20; i++) { comb(points, 40, 6); points = refine(points, 3); }
+  for (let i = 0; i < 20; i++) { comb(points, 40, 6, i % 2 === 1); points = refine(points, 3); }
   near(area(points), before, 0.01);
   drag(points, 100, 100, 30, -10, 26);
   assert.ok(points.every(Number.isFinite));
@@ -57,4 +57,16 @@ test("the saved file holds every blot in order", () => {
   assert.match(svg, /^<svg [^>]*viewBox="0 0 40 30">/);
   assert.deepEqual([...svg.matchAll(/<path fill="(#\w+)"/g)].map((m) => m[1]), ["#111", "#eee"]);
   assert.match(toSvg([], 40, 30, "#fff"), /<\/svg>$/);
+});
+
+test("a line hangs where it is put, as wide as asked", () => {
+  const points = strand(100, 4, -50, 450);
+  near(area(points), 4 * 500, 1e-9);
+  assert.deepEqual([Math.min(...points.filter((_, i) => i % 2 === 0)), Math.max(...points.filter((_, i) => i % 2 === 0))], [98, 102]);
+});
+
+test("a sideways comb moves points along x only", () => {
+  const points = [10, 0, 10, 40, 10, 80];
+  comb(points, 40, 6, true);
+  assert.deepEqual(points, [16, 0, 4, 40, 16, 80]);
 });

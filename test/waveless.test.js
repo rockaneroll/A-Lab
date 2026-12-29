@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { depth } from "../experiments/waveless/relief.js";
 import { LOOSE, PHRASE, RAIN, ROUND, STRIKE, lights, place, plays, round, step, wet } from "../experiments/waveless/score.js";
 import { passages, supply } from "../experiments/waveless/text.js";
 import { mixes, track } from "../experiments/waveless/track.js";
@@ -90,4 +91,9 @@ test("the music never stops, through a whole round and into the next", () => {
 
 test("every mix plays without clipping", () => {
   for (const flavour in mixes) assert.ok(Math.min(...listen(flavour, RAIN / 6)) > 0.02, flavour);
+});
+
+test("a letter is deepest along the middle of its strokes, and its outline is found between pixels", () => {
+  const row = [0, 0, 1, 1, 1, 0.75, 0, 0, 0], deep = depth(Float32Array.from({ length: 9 * 20 }, (_, i) => row[i % 9]), 9);
+  assert.deepEqual([...deep.slice(90, 98)], [-1.5, -0.5, 0.5, 1.5, 1.25, 0.25, -0.75, -1.75]);
 });

@@ -1,58 +1,53 @@
-import { loop } from "../../src/loop.js";
-import { knock, modes, scatter, shake } from "./field.js";
+import "../../src/names.js";
+import { door } from "../../src/door.js";
+import { lines } from "../../src/lines.js";
+import { calm, loop } from "../../src/loop.js";
+import { knock, modes, scatter, shake, weigh } from "./field.js";
 
 const canvas = document.querySelector("canvas");
-const context = canvas.getContext("2d");
 const pitch = document.querySelector("#pitch");
 const readout = document.querySelector("output");
 const sound = document.querySelector("#sound");
 
-const grains = scatter(matchMedia("(max-width: 560px)").matches ? 22000 : 46000);
-let image, plate, side, left, top;
+const grains = scatter(matchMedia("(max-width: 600px)").matches ? 22000 : 46000);
+const CELLS = 176;
+const sand = { width: CELLS, height: CELLS, data: new Uint8Array(CELLS * CELLS) };
 
-function resize() {
-  const ratio = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(innerWidth * ratio);
-  canvas.height = Math.round(innerHeight * ratio);
-  const room = Math.min(innerWidth - 32, innerHeight - (innerWidth < innerHeight ? 300 : 150));
-  side = Math.round(Math.max(160, room) * ratio);
-  left = Math.round((canvas.width - side) / 2);
-  top = Math.round((canvas.height - side) / 2);
-  Object.assign(context, { shadowColor: "rgb(16 21 28 / 0.45)", shadowBlur: 40 * ratio, shadowOffsetY: 18 * ratio });
-  image = context.createImageData(side, side);
-  plate = new Uint32Array(side * side);
-  // Brushed steel: every row its own shade, with light falling off to one corner.
-  for (let y = 0; y < side; y++) {
-    const brush = (Math.random() - 0.5) * 7;
-    for (let x = 0; x < side; x++) {
-      const v = 216 + brush + 14 * (1 - (x + y) / side) + (Math.random() - 0.5) * 5;
-      plate[y * side + x] = (255 << 24) | (Math.min(255, v + 5) << 16) | (Math.min(255, v + 2) << 8) | Math.min(255, v);
-    }
-  }
+// The plate is as wide as the longer side of the page. Its swing bends the
+// lines; the sand lying on it makes them heavy.
+const view = lines(canvas, `
+uniform sampler2D uSand;
+uniform vec3 uFrom, uTo, uHand;
+uniform float uMix, uSwing;
+float swing(vec2 q, vec3 mode) {
+  return cos(mode.y * PI * q.x) * cos(mode.x * PI * q.y) + mode.z * cos(mode.x * PI * q.x) * cos(mode.y * PI * q.y);
 }
+float lying(vec2 q) {
+  float all = 2.0 * texture(uSand, q).r, cell = 1.0 / float(textureSize(uSand, 0).x);
+  for (int i = 0; i < 12; i++) {
+    float turn = float(i) * PI / 6.0;
+    all += texture(uSand, q + cell * (i % 2 == 0 ? 1.4 : 3.2) * vec2(cos(turn), sin(turn))).r;
+  }
+  return all / 14.0;
+}
+vec2 field(vec2 p) {
+  float size = 2.0 * max(uRes.x, uRes.y) / min(uRes.x, uRes.y);
+  vec2 q = p / size * vec2(1, -1) + 0.5, away = p - uHand.xy;
+  float w = mix(swing(q, uFrom), swing(q, uTo), uMix), rate = PI * mix(uFrom.y, uTo.y, uMix) / size;
+  float part = 0.14 * uHand.z * away.x / (length(away) + 0.05) * exp(-dot(away, away) / 0.03);
+  return vec2(1.5 / rate * uSwing * (sqrt(w * w + 0.0025) - 0.05) - part, smoothstep(0.02, 0.25, lying(q)));
+}`);
 
-function paint() {
-  const pixels = new Uint32Array(image.data.buffer);
-  pixels.set(plate);
-  const size = side > 900 ? 2 : 1;
-  for (let i = 0; i < grains.length; i += 2) {
-    const x = Math.min(side - size, (grains[i] * side) | 0);
-    const y = Math.min(side - size, (grains[i + 1] * side) | 0);
-    const blue = 150 + ((i * 37) % 90);
-    const color = (255 << 24) | (blue << 16) | ((18 + ((i * 13) % 26)) << 8) | (14 + ((i * 7) % 30));
-    for (let v = 0; v < size; v++) for (let u = 0; u < size; u++) pixels[(y + v) * side + x + u] = color;
-  }
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillRect(left, top, side, side); // only its shadow shows
-  context.putImageData(image, left, top);
-}
+const mode = { from: null, to: null, mix: 1 };
+const triple = ({ m, n, sign }) => [m, n, sign];
 
 let audio, tone, level;
 function tune() {
-  const mode = modes[pitch.value];
-  readout.textContent = `${mode.hz} Hz, mode ${mode.m}:${mode.n}`;
+  const next = modes[pitch.value];
+  if (next !== mode.to) Object.assign(mode, { from: mode.to ?? next, to: next, mix: 0 });
+  readout.textContent = `${next.hz} Hz, mode ${next.m}:${next.n}`;
   pitch.setAttribute("aria-valuetext", readout.textContent);
-  tone?.frequency.setTargetAtTime(mode.hz, audio.currentTime, 0.04);
+  tone?.frequency.setTargetAtTime(next.hz, audio.currentTime, 0.04);
 }
 
 sound.addEventListener("click", () => {
@@ -69,18 +64,30 @@ sound.addEventListener("click", () => {
   level.gain.setTargetAtTime(on ? 0.07 : 0, audio.currentTime, 0.08);
 });
 
+const hand = { x: 0, y: 0, down: 0 };
 canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
 canvas.addEventListener("pointermove", (e) => {
   if (!e.buttons) return;
-  const ratio = canvas.width / innerWidth;
-  knock(grains, (e.clientX * ratio - left) / side, (e.clientY * ratio - top) / side, 0.09, 0.07);
+  const long = Math.max(innerWidth, innerHeight), short = Math.min(innerWidth, innerHeight);
+  const x = e.clientX - innerWidth / 2, y = e.clientY - innerHeight / 2;
+  Object.assign(hand, { x: (2 * x) / short, y: (-2 * y) / short, down: 1 });
+  knock(grains, x / long + 0.5, y / long + 0.5, (0.11 * short) / long, 0.05);
 });
 
 pitch.max = modes.length - 1;
-pitch.value = 13;
+pitch.value = modes.findIndex(({ m, n }) => m === 3 && n === 5);
 pitch.addEventListener("input", tune);
-addEventListener("resize", resize);
-resize();
 tune();
-for (let i = 0; i < 40; i++) shake(grains, modes[pitch.value]);
-loop(() => { shake(grains, modes[pitch.value]); paint(); });
+for (let i = 0; i < 40; i++) shake(grains, mode.to);
+for (let i = 0; i < 30; i++) weigh(grains, sand.data, CELLS);
+if (view) loop((dt, time) => {
+  shake(grains, mode.to);
+  weigh(grains, sand.data, CELLS);
+  mode.mix = calm() ? 1 : Math.min(1, mode.mix + dt * 1.6);
+  hand.down *= Math.exp(-dt * 5);
+  const ringing = sound.getAttribute("aria-pressed") === "true" && !calm();
+  view.draw({
+    uSand: sand, uFrom: triple(mode.from), uTo: triple(mode.to), uMix: mode.mix * mode.mix * (3 - 2 * mode.mix),
+    uHand: [hand.x, hand.y, hand.down], uSwing: 1 + (ringing ? 0.16 * Math.sin(time * 21) : 0),
+  }, door(dt), dt);
+});

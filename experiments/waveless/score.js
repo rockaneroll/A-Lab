@@ -28,13 +28,13 @@ export function dice(seed) {
 /** Spreads `hits` over `steps` as evenly as whole steps allow, which is how most dance rhythms are built. */
 export const spread = (hits, steps) => Array.from({ length: hits }, (_, i) => Math.floor((i * steps) / hits));
 
-/** Sets a text on the grid, one letter to a cell, words never broken. */
+/** Sets a text on the grid like an inscription: one letter to a cell, no marks, words never broken. */
 export function wrap(text, columns) {
   let row = 0, column = 0;
   const words = text.toUpperCase().split(" ").map((word) => {
     const letters = word.match(/[A-Z]/g);
     if (column && column + letters.length > columns) { row++; column = 0; }
-    const at = { row, column, letters, mark: word.slice(letters.length) };
+    const at = { row, column, letters };
     column += letters.length + 1;
     return at;
   });
@@ -70,7 +70,7 @@ export function compose(k, columns, heap, seed) {
   const letters = heap.map(({ char, rest }) => ({ char, heap: rest }));
   const landing = spread(words.length, 52);
 
-  const drops = [], marks = [];
+  const drops = [];
   words.forEach((word, i) => {
     const lands = step(11 + landing[i]);
     word.letters.forEach((char, j) => {
@@ -82,7 +82,6 @@ export function compose(k, columns, heap, seed) {
       Object.assign(letter, { cell: { column, row: word.row }, lands, dries: 0.86 + 0.14 * toss() });
       letter.leaves = step(208 + Math.floor(toss() * 34));
     });
-    if (word.mark) marks.push({ char: word.mark, column: word.column + word.letters.length - 1, row: word.row });
     drops.push({ at: lands, char: word.letters[0], size: word.letters.length, pan: pan(word.column, columns) });
   });
 
@@ -100,7 +99,7 @@ export function compose(k, columns, heap, seed) {
       letter.rest = { column, layer: top[column]++ };
     } else clicks.set((letter.leaves + FALL).toFixed(3), { at: letter.leaves + FALL, pan: pan(column, columns) });
   }
-  return { k, source, text, rows, letters, marks, drops, clicks: [...clicks.values()] };
+  return { k, source, text, rows, letters, drops, clicks: [...clicks.values()] };
 }
 
 /** A whole round: twelve passages, each starting from the heap before it, and the rain that follows. */
@@ -133,24 +132,25 @@ export function wet(letter, t) {
 }
 
 /**
- * Where a letter is. `view` turns cells and heap layers into pixels. Letters move
- * only up, down and across; when `view.still` is set they change place in one step.
+ * Where a letter is, and how far up out of the heap, 0 to 1. `view` turns cells and
+ * heap layers into pixels. Letters move only up, down and across; when `view.still`
+ * is set they change place in one step.
  */
 export function place({ heap, cell, rest, lands, leaves }, t, view) {
   const go = view.still ? (x) => (x < 0.5 ? 0 : 1) : ease;
   if (!heap) { // rain
     const u = Math.min(1, Math.max(0, (t - lands + FALL) / FALL)), y = view.layer(rest.layer);
-    return { x: view.column(rest.column), y: view.sky + (y - view.sky) * (view.still ? go(u) : u * u) };
+    return { x: view.column(rest.column), y: view.sky + (y - view.sky) * (view.still ? go(u) : u * u), up: 0 };
   }
   const heapY = view.layer(heap.layer);
-  if (!cell) return { x: view.column(heap.column), y: heapY + (view.layer(rest.layer) - heapY) * go((t - 6) / 1.5) };
+  if (!cell) return { x: view.column(heap.column), y: heapY + (view.layer(rest.layer) - heapY) * go((t - 6) / 1.5), up: 0 };
   const x = view.column(cell.column), y = view.row(cell.row);
   if (t < leaves) {
-    const u = (t - lands + RISE) / RISE, from = view.column(heap.column);
-    return { x: from + (x - from) * go((u - 0.62) / 0.38), y: heapY + (y - heapY) * go(u / 0.62) };
+    const u = (t - lands + RISE) / RISE, from = view.column(heap.column), up = go(u / 0.62);
+    return { x: from + (x - from) * go((u - 0.62) / 0.38), y: heapY + (y - heapY) * up, up };
   }
-  const u = Math.min(1, (t - leaves) / FALL);
-  return { x, y: y + ((rest ? view.layer(rest.layer) : view.floor) - y) * (view.still ? go(u) : u * u) };
+  const u = Math.min(1, (t - leaves) / FALL), down = view.still ? go(u) : u * u;
+  return { x, y: y + ((rest ? view.layer(rest.layer) : view.floor) - y) * down, up: 1 - down };
 }
 
 // The patterns, sixteen steps to a bar. Notes are semitones from the root of A minor; null rests.

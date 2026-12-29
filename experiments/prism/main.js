@@ -1,54 +1,36 @@
+import "../../src/names.js";
+import { door } from "../../src/door.js";
+import { page, shade, THIN } from "../../src/lines.js";
 import { calm, loop } from "../../src/loop.js";
-import { placed, polygon, spectrum, trace } from "./optics.js";
+import { index, placed, trace } from "./optics.js";
 
 const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
-const bands = spectrum(44);
-const BEAM = 8; // width of the beam at the lamp
+const { pitch, ground, faint, ink } = page();
 
-const glasses = [
-  { name: "Triangle", turn: 0.2, size: 0.25, sides: 3 },
-  { name: "Lens", turn: 0, size: 0.115 },
-  { name: "Block", turn: 0.5, size: 0.15, sides: 4 },
+// The page's lines are the light. In glass each one parts into three.
+const colours = [
+  { nm: 420, tone: shade(faint, ink, 0.45) },
+  { nm: 530, tone: shade(faint, ink, 0.75) },
+  { nm: 680, tone: ink },
 ];
-const lamp = { angle: 0 };
+const glasses = [
+  { name: "Triangle", rest: 0, shape: [[0, 0.17], [-0.4, -0.09], [0.4, -0.09]] },
+  { name: "Lens", rest: 0, size: 0.2 },
+  { name: "Block", rest: 0, shape: [[0.285, -0.02], [-0.24, 0.174], [-0.27, 0.02], [0.27, -0.18]] },
+]; // sizes in short sides of the page
+const light = { angle: 0 }; // 0 falls straight down
 let dirty = true;
 
 function arrange() {
   const unit = Math.min(innerWidth, innerHeight);
-  const wide = innerWidth > innerHeight;
-  const spots = wide ? [[0.34, 0.36], [0.62, 0.7], [0.8, 0.4]] : [[0.36, 0.3], [0.74, 0.44], [0.32, 0.68]];
+  const spots = innerWidth > innerHeight ? [[0.36, 0.3], [0.77, 0.54], [0.77, 0.19]] : [[0.5, 0.4], [0.5, 0.7], [0.68, 0.17]];
   glasses.forEach((glass, i) => {
-    Object.assign(glass, { x: spots[i][0] * innerWidth, y: spots[i][1] * innerHeight });
-    if (glass.sides) glass.corners = polygon(glass.sides, glass.size * unit);
+    Object.assign(glass, { x: spots[i][0] * innerWidth, y: spots[i][1] * innerHeight, turn: glass.rest });
+    if (glass.shape) glass.corners = glass.shape.map(([u, v]) => [u * unit, v * unit]);
     else glass.r = glass.size * unit;
   });
-  // Level with a spot on the triangle from which the colours leave well apart.
-  Object.assign(lamp, { x: 0, y: glasses[0].y - unit * 0.04, angle: 0 });
-}
-
-// One colour of light: the area between the beam's two edges. Where the edges
-// part ways at a corner, split the beam and try again.
-function pour(rgb, nm, a, b, first, last, depth) {
-  if (first.route === last.route) {
-    context.fillStyle = `rgb(${rgb.map((c) => Math.round(c * 255 * 7)).join()})`;
-    for (let i = 1; i < first.path.length; i++) {
-      context.beginPath();
-      for (const [x, y] of [first.path[i - 1], first.path[i], last.path[i], last.path[i - 1]]) context.lineTo(x, y);
-      context.fill();
-    }
-    return;
-  }
-  if (depth === 0) return;
-  const middle = (a + b) / 2;
-  const half = shine(middle, nm);
-  pour(rgb, nm, a, middle, first, half, depth - 1);
-  pour(rgb, nm, middle, b, half, last, depth - 1);
-}
-
-function shine(offset, nm) {
-  const dx = Math.cos(lamp.angle), dy = Math.sin(lamp.angle);
-  return trace(lamp.x - dy * offset - dx * 40, lamp.y + dx * offset - dy * 40, dx, dy, nm, glasses);
+  light.angle = 0;
 }
 
 function outline(glass) {
@@ -58,25 +40,29 @@ function outline(glass) {
   context.closePath();
 }
 
-function paint() {
-  const ratio = canvas.width / innerWidth;
+/** Draws every line of light. `open` turns the glass from air (0) to glass (1). */
+function paint(open) {
+  const ratio = canvas.width / innerWidth, dx = Math.sin(light.angle), dy = Math.cos(light.angle);
+  const reach = Math.hypot(innerWidth, innerHeight), count = Math.ceil((0.5 * reach) / pitch);
+  const bare = new Path2D(), stray = new Path2D(), inside = colours.map(() => new Path2D()), outside = colours.map(() => new Path2D());
+  const stroke = (path, [ax, ay], [bx, by]) => { path.moveTo(ax, ay); path.lineTo(bx, by); };
+  for (let k = -count; k <= count; k++) {
+    const x = innerWidth / 2 + k * pitch * dy - dx * reach, y = innerHeight / 2 - k * pitch * dx - dy * reach;
+    colours.forEach(({ nm }, c) => {
+      const ray = trace(x, y, dx, dy, 1 + (index(nm) - 1) * open, glasses);
+      if (c === 0) stroke(bare, ray.path[0], ray.path[1]);
+      for (let i = 1; i < ray.inside.length; i++) stroke(i >= ray.lost ? stray : (ray.inside[i] ? inside : outside)[c], ray.path[i], ray.path[i + 1]);
+    });
+  }
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.globalCompositeOperation = "source-over";
-  context.fillStyle = getComputedStyle(document.body).backgroundColor;
+  context.fillStyle = ground;
   context.fillRect(0, 0, innerWidth, innerHeight);
-  for (const glass of glasses) {
-    outline(glass);
-    context.fillStyle = "rgb(255 255 255 / 0.055)";
-    context.fill();
-  }
-  context.globalCompositeOperation = "lighter";
-  for (const { nm, rgb } of bands) pour(rgb, nm, -BEAM / 2, BEAM / 2, shine(-BEAM / 2, nm), shine(BEAM / 2, nm), 7);
-  for (const glass of glasses) {
-    outline(glass);
-    context.lineWidth = 1.5;
-    context.strokeStyle = "rgb(255 255 255 / 0.5)";
-    context.stroke();
-  }
+  const lay = (path, tone, width) => { context.strokeStyle = tone; context.lineWidth = width * pitch; context.stroke(path); };
+  lay(bare, faint, THIN);
+  if (open === 0) return lay(outside[0], faint, THIN);
+  lay(stray, colours[0].tone, THIN);
+  colours.forEach(({ tone }, c) => lay(outside[c], tone, THIN + 0.03 * open));
+  colours.forEach(({ tone }, c) => lay(inside[c], tone, THIN + 0.17 * open));
 }
 
 // Every glass has a real button on it, so it can be reached and turned by keyboard.
@@ -85,7 +71,7 @@ for (const glass of glasses) {
   const handle = document.createElement("button");
   handle.type = "button";
   handle.className = "handle";
-  handle.setAttribute("aria-label", `${glass.name}: arrow keys move${glass.sides ? ", comma and full stop turn" : ""}`);
+  handle.setAttribute("aria-label", `${glass.name}: arrow keys move${glass.shape ? ", comma and full stop turn" : ""}`);
   glass.handle = handle;
   handle.addEventListener("keydown", (e) => {
     const move = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key];
@@ -115,27 +101,22 @@ function under(x, y) {
   });
 }
 
+const tilt = (by) => { light.angle = Math.min(1.1, Math.max(-1.1, light.angle + by)); dirty = true; };
 let held = null;
 canvas.addEventListener("pointerdown", (e) => {
   if (e.button) return;
   canvas.setPointerCapture(e.pointerId);
   const glass = under(e.clientX, e.clientY);
-  held = glass ? { glass, x: e.clientX - glass.x, y: e.clientY - glass.y } : { aim: true };
-  if (held.aim) aim(e);
+  held = { glass, x: e.clientX, y: e.clientY };
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (!held) { canvas.style.cursor = under(e.clientX, e.clientY) ? "grab" : "crosshair"; return; }
-  if (held.aim) aim(e);
-  else Object.assign(held.glass, { x: e.clientX - held.x, y: e.clientY - held.y });
-  dirty = true;
+  if (!held) { canvas.style.cursor = under(e.clientX, e.clientY) ? "grab" : "ew-resize"; return; }
+  const dx = e.clientX - held.x, dy = e.clientY - held.y;
+  Object.assign(held, { x: e.clientX, y: e.clientY });
+  if (held.glass) { held.glass.x += dx; held.glass.y += dy; dirty = true; }
+  else tilt((-1.6 * dx) / Math.max(innerWidth, 600));
 });
 for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, () => { held = null; });
-
-function aim(e) {
-  lamp.angle = Math.atan2(e.clientY - lamp.y, Math.max(20, e.clientX - lamp.x));
-  touched = true;
-  dirty = true;
-}
 
 function resize() {
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -145,26 +126,27 @@ function resize() {
   dirty = true;
 }
 addEventListener("resize", resize);
-document.querySelector("#reset").addEventListener("click", () => { glasses[0].turn = 0.2; glasses[2].turn = 0.5; resize(); });
+document.querySelector("#reset").addEventListener("click", resize);
 
 let touched = calm();
 addEventListener("pointerdown", () => { touched = true; });
 addEventListener("keydown", (e) => {
   touched = true;
-  const turn = { ArrowUp: -0.02, ArrowDown: 0.02 }[e.key];
-  if (!turn || e.target !== document.body) return;
-  lamp.angle = Math.min(1.5, Math.max(-1.5, lamp.angle + turn));
-  dirty = true;
+  const by = { ArrowLeft: 0.02, ArrowRight: -0.02 }[e.key];
+  if (by && e.target === document.body) tilt(by);
 });
 resize();
+let was = -1;
 loop((dt, time) => {
-  // Until someone takes over, the beam sways a little to show it is live.
-  if (!touched) { lamp.angle = 0.035 * Math.sin(time * 0.6); dirty = true; }
-  if (!dirty) return;
+  const open = door(dt);
+  // Until someone takes over, the light sways a little to show it is live.
+  if (!touched) { light.angle = 0.06 * open * Math.sin(time * 0.5); dirty = true; }
+  if (!dirty && open === was) return;
   dirty = false;
+  was = open;
   for (const glass of glasses) {
-    const reach = glass.r ? 0 : glass.corners[0][1];
-    glass.handle.style.translate = `${glass.x - Math.sin(glass.turn) * reach}px ${glass.y + Math.cos(glass.turn) * reach}px`;
+    const [x, y] = glass.r ? [glass.x, glass.y] : placed(glass)[0];
+    glass.handle.style.translate = `${x}px ${y}px`;
   }
-  paint();
+  paint(open);
 });

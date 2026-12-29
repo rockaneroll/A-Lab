@@ -1,5 +1,6 @@
-// Ink floats on water as closed outlines, stored flat: [x0, y0, x1, y1, ...].
-// Every move is a formula applied to every point, so nothing blurs.
+// Lines float on water as closed outlines, stored flat: [x0, y0, x1, y1, ...].
+// Every move is a formula applied to every point, so nothing blurs, and lines
+// thin where they are squeezed and swell where they are spread.
 
 export function disc(x, y, r, count = 160) {
   const points = [];
@@ -10,7 +11,7 @@ export function disc(x, y, r, count = 160) {
   return points;
 }
 
-/** A new drop of radius r pushes older ink outwards and keeps its area. */
+/** A new drop of radius r pushes older lines outwards and keeps their area. */
 export function displace(points, x, y, r) {
   for (let i = 0; i < points.length; i += 2) {
     const dx = points[i] - x, dy = points[i + 1] - y;
@@ -30,9 +31,18 @@ export function drag(points, x, y, dx, dy, reach) {
   }
 }
 
-/** One stroke of a comb: teeth every `gap` along x, neighbours pulling opposite ways. */
-export function comb(points, gap, pull) {
-  for (let i = 0; i < points.length; i += 2) points[i + 1] += pull * Math.cos((points[i] / gap) * Math.PI);
+/** A line hanging down the sheet, drawn as the thin outline around it. */
+export function strand(x, width, top, bottom, step = 28) {
+  const points = [], rows = Math.ceil((bottom - top) / step), y = (i) => top + ((bottom - top) * i) / rows;
+  for (let i = 0; i <= rows; i++) points.push(x - width / 2, y(i));
+  for (let i = rows; i >= 0; i--) points.push(x + width / 2, y(i));
+  return points;
+}
+
+/** One stroke of a comb: teeth every `gap`, neighbours pulling opposite ways, up and down or `sideways`. */
+export function comb(points, gap, pull, sideways = false) {
+  const moves = sideways ? 0 : 1, along = 1 - moves;
+  for (let i = 0; i < points.length; i += 2) points[i + moves] += pull * Math.cos((points[i + along] / gap) * Math.PI);
 }
 
 /** Adds points where an outline has been stretched, so curves stay curves. */

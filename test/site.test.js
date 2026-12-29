@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import { fragment, GLYPHS } from "../src/hub.glsl.js";
+import { field, GLYPHS } from "../src/hub.glsl.js";
+import { linear, shade } from "../src/lines.js";
 import { experiments, site } from "../src/site.js";
 
 const root = resolve(import.meta.dirname, "..");
@@ -26,14 +27,25 @@ test("every experiment on the home page has its own page, and every page is list
 });
 
 test("the shader draws every glyph by its own number", () => {
-  GLYPHS.slice(0, -1).forEach((_, i) => assert.match(fragment, new RegExp(`id == ${i}\\b`)));
-  assert.doesNotMatch(fragment, new RegExp(`id == ${GLYPHS.length - 1}\\b`), "the last glyph is the fall-through");
+  GLYPHS.slice(0, -1).forEach((_, i) => assert.match(field, new RegExp(`id == ${i}\\b`)));
+  assert.doesNotMatch(field, new RegExp(`id == ${GLYPHS.length - 1}\\b`), "the last glyph is the fall-through");
 });
 
-test("the home page sets every value the shader asks for, and no others", () => {
-  const asked = [...fragment.matchAll(/^uniform \w+ ([^;]+);/gm)].flatMap((m) => m[1].split(", ")).filter((name) => name !== "uRes");
-  const given = [...read("src/hub.js").split("view.draw(")[1].matchAll(/\b(u[A-Z]\w*):/g)].map((m) => m[1]);
-  assert.deepEqual(given.sort(), asked.sort());
+test("every page that bends lines sets every value its field asks for, and no others", () => {
+  const drawn = files.filter((path) => /^(src\/hub|experiments\/.*\/main)\.js$/.test(path) && /\blines\(canvas, /.test(read(path)));
+  assert.ok(drawn.length >= 4);
+  for (const path of drawn) {
+    const [glsl, js] = path === "src/hub.js" ? [field, read(path)] : [read(path).match(/lines\(canvas, `([^`]+)`/)[1], read(path).replace(/lines\(canvas, `[^`]+`/, "")];
+    const asked = [...glsl.matchAll(/^uniform \w+ ([^;]+);/gm)].flatMap((m) => m[1].split(", "));
+    const given = [...js.matchAll(/\b(u[A-Z]\w*):/g)].map((m) => m[1]).filter((name) => name !== "uSplit");
+    assert.deepEqual(given.sort(), asked.sort(), path);
+  }
+});
+
+test("a line's colour runs from faint to full in even steps of light", () => {
+  assert.equal(shade("#00539b", "#e2e6ed", 0), "#00539b");
+  assert.equal(shade("#00539b", "#e2e6ed", 1), "#e2e6ed");
+  assert.ok(linear(shade("#000000", "#ffffff", Math.SQRT1_2)).every((v) => Math.abs(v - 0.5) < 0.01));
 });
 
 test("every script parses and imports only what is exported", () => {
