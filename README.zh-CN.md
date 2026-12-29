@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-一组能上手玩的物理小实验，全部在浏览器里实时绘制。打开 **https://rockaneroll.github.io/A-Lab/** 就能看。
+一组能上手玩的物理小实验，全部在浏览器里实时绘制。打开 **https://alab.anthonyai.online/** 就能看。
 
 整个实验室只有一组平行线，画在杜克蓝上。线上面不再画任何东西，所有形状都只来自线在哪里弯、有多粗。每个页面都从同一组直线开始，又回到同一组直线，所以换页时看起来像是线自己重新排了一遍。
 
@@ -18,7 +18,8 @@
 
 1. 在 GitHub 上点 **Use this template**。
 2. 改 `src/site.js`：源码链接和实验列表。再把各个 HTML 页面里的 A-Lab 换成你的名字。颜色和线距在 `src/style.css` 最上面。
-3. 在 **Settings > Pages** 里选择从 `main` 分支的 `/` 目录部署。
+3. 删掉 `CNAME`，或者换成你自己的域名。
+4. 在 **Settings > Pages** 里选择从 `main` 分支的 `/` 目录部署。
 
 ## 本地运行
 
