@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chladni · A-Lab</title>
+  <meta name="description" content="Pigment finds the quiet parts of a ringing plate.">
+  <meta name="theme-color" content="#aeb6b9">
+  <link rel="icon" href="../../assets/icon.svg">
+  <link rel="stylesheet" href="../../src/style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body class="piece labelled" style="--ground: #aeb6b9; --ink: #10151c">
+  <canvas role="img" aria-label="Pigment finds the quiet parts of a ringing plate."></canvas>
+  <header>
+    <div>
+      <h1>Chladni</h1>
+      <p>Change the pitch and the pigment redraws itself. Drag across the plate to sweep it away.</p>
+    </div>
+    <a href="../../index.html">A-Lab</a>
+  </header>
+  <footer>
+    <button id="sound" type="button" aria-pressed="false">Sound</button>
+    <label class="slider">Pitch <input id="pitch" type="range" min="0" step="1"></label>
+    <output for="pitch"></output>
+  </footer>
+</body>
+</html>

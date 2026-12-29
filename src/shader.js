@@ -1,0 +1,56 @@
+// Full-screen fragment shader on a canvas. Returns null when WebGL2 is missing.
+export function shaderCanvas(canvas, vertex, fragment) {
+  const gl = canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+  if (!gl) return null;
+
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.bindAttribLocation(program, 0, "p");
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(program), ...gl.getAttachedShaders(program).map((s) => gl.getShaderInfoLog(s)));
+    return null;
+  }
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const uniforms = {};
+  for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+    const { name, type } = gl.getActiveUniform(program, i);
+    const at = gl.getUniformLocation(program, name);
+    uniforms[name] = {
+      [gl.INT]: (v) => gl.uniform1i(at, v),
+      [gl.FLOAT]: (v) => gl.uniform1f(at, v),
+      [gl.FLOAT_VEC2]: (v) => gl.uniform2fv(at, v),
+      [gl.FLOAT_VEC3]: (v) => gl.uniform3fv(at, v),
+    }[type];
+  }
+
+  // Slow machines get fewer pixels, not fewer frames. A steady 30 a second is a power saver, not a slow machine.
+  let scale = Math.min(devicePixelRatio || 1, 2);
+  let slow = 0;
+  return {
+    draw(values, dt) {
+      slow = dt > 0.036 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 20 && scale > 0.5) { scale *= 0.8; slow = 0; }
+      const width = Math.round(canvas.clientWidth * scale);
+      const height = Math.round(canvas.clientHeight * scale);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        gl.viewport(0, 0, width, height);
+      }
+      uniforms.uRes([width, height]);
+      for (const [name, value] of Object.entries(values)) uniforms[name](value);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
