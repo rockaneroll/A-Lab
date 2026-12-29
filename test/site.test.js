@@ -62,8 +62,9 @@ test("every script parses and imports only what is exported", () => {
 });
 
 test("local links and imports resolve from any subfolder", () => {
-  for (const path of files.filter((file) => /\.(html|js|css)$/.test(file) && !file.startsWith("test/"))) {
+  for (const path of files.filter((file) => /\.(html|js|css|md)$/.test(file) && !file.startsWith("test/"))) {
     const links = [...read(path).matchAll(/(?:src|href)="([^"#]+)"|from "(\.[^"]+)"|url\("([^"]+)"\)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+    if (path.endsWith(".md")) links.push(...[...read(path).matchAll(/\]\(([^)#]+)\)/g)].map((m) => m[1]));
     for (const link of links) {
       assert.ok(!link.startsWith("/"), `${path}: ${link} breaks when the site lives in a subfolder`);
       if (/^https?:/.test(link)) continue;
