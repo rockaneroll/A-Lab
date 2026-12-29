@@ -1,54 +1,67 @@
-# A-Lab
+<p align="center"><a href="https://alab.anthonyai.online/"><img src="assets/readme/home.svg" width="100%" align="top" alt="A-Lab. A colossal letter A, folded out of parallel lines."></a><a href="https://alab.anthonyai.online/experiments/chladni/index.html"><img src="assets/readme/chladni.svg" width="50%" align="top" alt="Chladni. Sand gathered on the quiet lines of a ringing plate."></a><a href="https://alab.anthonyai.online/experiments/marble/index.html"><img src="assets/readme/marble.svg" width="50%" align="top" alt="Marble. Lines afloat on water, combed, with one drop of ink between them."></a><a href="https://alab.anthonyai.online/experiments/prism/index.html"><img src="assets/readme/prism.svg" width="50%" align="top" alt="Prism. Light folded over itself by one prism and laid straight again by another."></a><a href="https://alab.anthonyai.online/experiments/waveless/index.html"><img src="assets/readme/waveless.svg" width="50%" align="top" alt="Waveless. The words Let it go, raised out of the lines."></a></p>
 
-Small physical experiments you can touch, drawn live in the browser. Open it at **https://alab.anthonyai.online/**
+**Small physical experiments you can touch, drawn live in the browser.**
 
-The whole lab is one family of parallel lines on Duke blue. Nothing is drawn on top of them: a form is only where the lines bend and how heavy they are. Every page begins and ends as the same straight lines, so walking from one to the next looks like the lines rearranging themselves.
+Everything above is one sheet of parallel lines. Nothing is drawn on top of it: a piece is only where the lines bend, and how heavy they are there. Every page opens from the same straight lines and closes back into them, so walking through the lab looks like one drawing rearranging itself.
 
-- **Home:** a colossal A, folded out of the page. Point at a name and the lines turn into that piece.
-- **Chladni:** sand on a ringing plate. The plate bends the lines, the sand makes them heavy. Change the pitch and the figure redraws itself.
-- **Marble:** the lines float on water. Drop ink between them, comb them, draw through them, save the sheet as SVG.
-- **Prism:** the lines are light, and three pieces of glass bend them by Snell's law. Move and turn the glass, or aim the light.
-- **Waveless:** the Meditations of Marcus Aurelius on a house beat. The letters of twelve passages are lent, played and given back. Tap or type a letter to play it, drag or use the arrow keys to filter, Space to pause, F for full screen.
+### [alab.anthonyai.online](https://alab.anthonyai.online/)
 
-Everything is drawn by code: no 3D models, textures, recordings, dependencies or build step.
+|  | What bends the lines | What you can do |
+| :-- | :-- | :-- |
+| **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away. |
+| **[Marble](https://alab.anthonyai.online/experiments/marble/index.html)** | Water. The lines float on it like ink. | Drop, comb, draw, save the sheet as SVG. |
+| **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. | Move the glass, turn it, aim the light. |
+| **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius on a house beat. Every letter is lent, played and given back. | Tap or type a letter, drag to filter. Space pauses, F fills the screen. |
 
-## Make it yours
+## Bend them yourself
+
+A piece can be as small as one function. For every point on the page it answers two questions: how far do the lines move sideways here, and how heavy are they?
+
+```glsl
+vec2 field(vec2 p) {
+  float near = max(0.4 - length(p - uHand), 0.0);
+  return vec2(-1.3 * near, smoothstep(0.0, 0.1, near));
+}
+```
+
+<img src="assets/readme/starter.svg" width="100%" alt="The lines swelling into a dome: what the function above draws.">
+
+That is [`experiments/starter`](experiments/starter/main.js), a dome that follows your hand. To add a piece:
+
+1. Copy `experiments/starter` to `experiments/your-piece`, then write its name and one sentence in `index.html`.
+2. Write your own `field()` in `main.js`. Colour, sharpness, resizing and the opening are done for you.
+3. Add a line to `src/site.js`. Every page now lists it.
+
+To give it a form of its own on the home page, add a name to `GLYPHS` and a function to `form()` in `src/hub.glsl.js`.
+
+## Make it your lab
 
 1. Press **Use this template** on GitHub.
-2. Edit `src/site.js`: the source link and the list of experiments. Replace the name A-Lab in the HTML pages. The colours and the distance between the lines are at the top of `src/style.css`.
-3. Delete `CNAME`, or put your own domain in it.
-4. In **Settings > Pages**, deploy from the `main` branch, folder `/`.
+2. Edit `src/site.js`, and replace the name A-Lab in the HTML pages.
+3. Choose three colours and one distance at the top of `src/style.css`. Everything follows them.
+4. Delete `CNAME`, or put your own domain in it.
+5. In **Settings > Pages**, deploy from the `main` branch, folder `/`.
 
-## Run it
+## Inside
 
-Any static server works:
+No dependencies, no build step, no models, textures or recordings. What you read is what runs.
 
-```sh
-python3 -m http.server 8000
+```text
+src/lines.js        the lines: one shader, one field() per piece
+src/door.js         straight lines in, straight lines out
+src/names.js        the list of names on every page
+src/style.css       three blues and one distance
+experiments/*/      one folder per piece, its physics in a file of its own
+test/               the physics, the music and the links
 ```
 
-## Add an experiment
-
-1. Copy `experiments/starter` to `experiments/your-piece` and write its name and one sentence in `index.html`.
-2. In `main.js`, write `field()`: a few lines of GLSL that say, for every point, how far the lines move sideways and how heavy they are. Everything else is done for you.
-3. Add a line for it in `src/site.js`. The folder name is the `slug`.
-
-Every page then lists it. To give it its own form on the home page, add a name to `GLYPHS` and a matching function to `form()` in `src/hub.glsl.js`.
-
-## Check it
-
-Needs Node 22 or newer. Nothing to install.
-
 ```sh
-npm run check
+python3 -m http.server 8000    # any static server will do
+npm run check                  # Node 22 or newer, nothing to install
 ```
 
-It tests the physics and the music, that every script parses, that every experiment is listed, that links work from a subfolder and that pages load nothing from other servers.
-
-## Browser support
-
-The home page, Chladni and Waveless need WebGL2, and say so without it. Marble and Prism use 2D canvas. With reduced motion switched on, pages open at once, the forms stand still until you touch them, and Waveless stops pulsing.
+Home, Chladni and Waveless need WebGL2, and say so without it. Marble and Prism use 2D canvas. With reduced motion switched on, pages open at once and the forms stand still until you touch them.
 
 ## Licence
 
-Code: [MIT](LICENSE). The Archivo typeface: [SIL Open Font License](assets/fonts/OFL.txt). The passages in Waveless are from George Long's 1862 translation, which is in the public domain.
+Code and drawings: [MIT](LICENSE). Typeface: Archivo, [SIL Open Font License](assets/fonts/OFL.txt). The passages in Waveless are from George Long's 1862 translation, in the public domain.
