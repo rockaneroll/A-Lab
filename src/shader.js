@@ -1,6 +1,6 @@
 // Full-screen fragment shader on a canvas. Returns null when WebGL2 is missing.
 export function shaderCanvas(canvas, vertex, fragment) {
-  const gl = canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
   if (!gl) return null;
 
   const program = gl.createProgram();
@@ -26,12 +26,24 @@ export function shaderCanvas(canvas, vertex, fragment) {
   for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
     const { name, type } = gl.getActiveUniform(program, i);
     const at = gl.getUniformLocation(program, name);
-    uniforms[name] = {
+    uniforms[name] = type === gl.SAMPLER_2D ? picture() : {
       [gl.INT]: (v) => gl.uniform1i(at, v),
       [gl.FLOAT]: (v) => gl.uniform1f(at, v),
       [gl.FLOAT_VEC2]: (v) => gl.uniform2fv(at, v),
       [gl.FLOAT_VEC3]: (v) => gl.uniform3fv(at, v),
     }[type];
+  }
+
+  // The one picture a shader may use: a canvas, or { width, height, data } with one byte per pixel.
+  function picture() {
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    return (source) => {
+      if (source.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, source.width, source.height, 0, gl.RED, gl.UNSIGNED_BYTE, source.data);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    };
   }
 
   // Slow machines get fewer pixels, not fewer frames. A steady 30 a second is a power saver, not a slow machine.

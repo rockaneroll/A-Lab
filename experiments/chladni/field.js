@@ -45,3 +45,20 @@ export function knock(grains, x, y, reach, force, random = Math.random) {
     grains[i + 1] = reflect(grains[i + 1] + dy * push);
   }
 }
+
+/**
+ * Turns grains into how deep the sand lies on a grid of size by size bytes, y
+ * down. Follows slowly, so single grains do not flicker. 32 is an even spread.
+ */
+export function weigh(grains, depth, size) {
+  counts = counts?.length === depth.length ? counts.fill(0) : new Uint16Array(depth.length);
+  for (let i = 0; i < grains.length; i += 2) {
+    counts[Math.min(size - 1, (grains[i + 1] * size) | 0) * size + Math.min(size - 1, (grains[i] * size) | 0)]++;
+  }
+  const even = (32 * 2 * depth.length) / grains.length;
+  for (let i = 0; i < depth.length; i++) {
+    const step = (Math.min(255, counts[i] * even) - depth[i]) / 5;
+    depth[i] += step > 0 ? Math.ceil(step) : Math.floor(step);
+  }
+}
+let counts;

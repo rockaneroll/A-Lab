@@ -1,13 +1,13 @@
 # A-Lab
 
-[中文](README.zh-CN.md)
-
 Small physical experiments you can touch, drawn live in the browser. Open it at **https://rockaneroll.github.io/A-Lab/**
 
-- **Home:** a puddle of ferrofluid. Your pointer is the magnet.
-- **Chladni:** pigment on a ringing steel plate. Change the pitch and the figure redraws itself.
-- **Marble:** ink on water. Drop it, comb it, save the sheet as SVG.
-- **Prism:** one white beam and three pieces of glass, bent by Snell's law.
+The whole lab is one family of parallel lines on Duke blue. Nothing is drawn on top of them: a form is only where the lines bend and how heavy they are. Every page begins and ends as the same straight lines, so walking from one to the next looks like the lines rearranging themselves.
+
+- **Home:** a colossal A, folded out of the page. Point at a name and the lines turn into that piece.
+- **Chladni:** sand on a ringing plate. The plate bends the lines, the sand makes them heavy. Change the pitch and the figure redraws itself.
+- **Marble:** the lines float on water. Drop ink between them, comb them, draw through them, save the sheet as SVG.
+- **Prism:** the lines are light, and three pieces of glass bend them by Snell's law. Move and turn the glass, or aim the light.
 - **Waveless:** the Meditations of Marcus Aurelius on a house beat. The letters of twelve passages are lent, played and given back. Tap or type a letter to play it, drag or use the arrow keys to filter, Space to pause, F for full screen.
 
 Everything is drawn by code: no 3D models, textures, recordings, dependencies or build step.
@@ -15,7 +15,7 @@ Everything is drawn by code: no 3D models, textures, recordings, dependencies or
 ## Make it yours
 
 1. Press **Use this template** on GitHub.
-2. Edit `src/site.js`: the source link and the list of experiments. Replace the name A-Lab in the HTML pages.
+2. Edit `src/site.js`: the source link and the list of experiments. Replace the name A-Lab in the HTML pages. The colours and the distance between the lines are at the top of `src/style.css`.
 3. In **Settings > Pages**, deploy from the `main` branch, folder `/`.
 
 ## Run it
@@ -28,10 +28,11 @@ python3 -m http.server 8000
 
 ## Add an experiment
 
-1. Copy `experiments/starter` to `experiments/your-piece`. Write its name and one sentence in `index.html`, and draw in `main.js`.
-2. Add a line for it in `src/site.js`. The folder name is the `slug`.
+1. Copy `experiments/starter` to `experiments/your-piece` and write its name and one sentence in `index.html`.
+2. In `main.js`, write `field()`: a few lines of GLSL that say, for every point, how far the lines move sideways and how heavy they are. Everything else is done for you.
+3. Add a line for it in `src/site.js`. The folder name is the `slug`.
 
-The home page picks it up. To give it its own fluid shape, add a name to `GLYPHS` and a matching outline to `glyph()` in `src/hub.glsl.js`.
+Every page then lists it. To give it its own form on the home page, add a name to `GLYPHS` and a matching function to `form()` in `src/hub.glsl.js`.
 
 ## Check it
 
@@ -45,7 +46,7 @@ It tests the physics and the music, that every script parses, that every experim
 
 ## Browser support
 
-The home page needs WebGL2 and shows a plain letter without it. The other pages use 2D canvas. With reduced motion switched on, the home, Marble and Prism pages keep still until you touch them, and Waveless stops pulsing.
+The home page, Chladni and Waveless need WebGL2, and say so without it. Marble and Prism use 2D canvas. With reduced motion switched on, pages open at once, the forms stand still until you touch them, and Waveless stops pulsing.
 
 ## Licence
 

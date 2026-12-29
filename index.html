@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>A-Lab</title>
-  <meta name="description" content="Small physical experiments you can touch: magnetism, sound, ink and light, drawn live in the browser.">
-  <meta name="theme-color" content="#e4492c">
+  <meta name="description" content="Small physical experiments you can touch, all drawn with one family of parallel lines.">
+  <meta name="theme-color" content="#012169">
   <link rel="icon" href="assets/icon.svg">
   <link rel="stylesheet" href="src/style.css">
   <script type="module" src="src/hub.js"></script>
 </head>
 <body class="hub">
   <canvas aria-hidden="true"></canvas>
-  <main>
-    <h1>A-Lab</h1>
-    <aside><a id="source" href="#">Source</a></aside>
-    <ul id="experiments"></ul>
-  </main>
+  <nav id="names" aria-label="Experiments"><h1>A-Lab</h1></nav>
+  <footer>
+    <p id="about">Small experiments you can touch, drawn with one family of lines.</p>
+    <a id="source" href="#">Source</a>
+  </footer>
 </body>
 </html>

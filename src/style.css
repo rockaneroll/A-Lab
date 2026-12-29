@@ -6,11 +6,17 @@
   font-display: swap;
 }
 
-:root { --ink: #0c0a0b; --ground: #e4492c; }
+/* The whole look: three blues and one distance. The scripts read them from here. */
+:root { --ground: #012169; --faint: #00539b; --ink: #e2e6ed; --quiet: #7ba7dc; --edge: clamp(1.25rem, 2.4vw, 2.25rem); }
+body { --pitch: 8px; }
+@media (max-width: 600px), (max-height: 600px) { body { --pitch: 5px; } }
+
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
+html { background: var(--ground); }
 body {
-  background: var(--ground);
+  /* The straight lines every page starts and ends with. Line centres sit on the middle of the page. */
+  background: 50% 0 / var(--pitch) 100% repeat linear-gradient(90deg, transparent calc(50% - 0.065 * var(--pitch)), var(--faint) 0 calc(50% + 0.065 * var(--pitch)), transparent 0);
   color: var(--ink);
   font: 500 0.9375rem/1.4 Archivo, "Helvetica Neue", Arial, sans-serif;
   overflow: hidden;
@@ -18,91 +24,52 @@ body {
 }
 a { color: inherit; }
 button, input { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
-
-/* Home */
-.hub { --ground-linear: 0.86, 0.075, 0.025; overflow-y: auto; }
-.hub main {
-  position: relative;
-  min-height: 100%;
-  padding: clamp(1.25rem, 3vw, 2.5rem);
-  display: grid;
-  grid-template: "name aside" auto "list list" 1fr / 1fr auto;
-  pointer-events: none;
-}
-.hub main a { pointer-events: auto; }
-.hub h1 { grid-area: name; font-size: 1.375rem; font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1; }
-.hub aside { grid-area: aside; text-align: right; }
-.hub ul { grid-area: list; align-self: end; list-style: none; padding: 0; display: grid; gap: clamp(0.5rem, 1.6vh, 1rem); justify-items: start; }
-.hub li a { display: block; text-decoration: none; }
-.hub li strong {
-  display: block;
-  font-size: clamp(2rem, min(7.2vw, 11vh), 6.5rem);
-  font-weight: 800;
-  font-stretch: 75%;
-  line-height: 0.86;
-  letter-spacing: -0.035em;
-  transition: font-stretch 0.45s cubic-bezier(0.2, 0.9, 0.2, 1);
-}
-.hub li a:is(:hover, :focus-visible) strong { font-stretch: 125%; }
-.hub li span { display: block; margin-top: 0.35rem; max-width: 32ch; }
 .flat canvas { display: none; }
-.flat::before {
-  content: "A";
-  position: fixed;
-  right: 6vw;
-  top: 50%;
-  translate: 0 -50%;
-  font: 900 min(60vw, 80vh)/0.8 Archivo, Arial, sans-serif;
-  font-stretch: 125%;
-}
+.flat footer p::after { content: " This page needs WebGL2, which this browser does not offer."; }
 
-/* Experiments */
-.piece header, .piece footer {
-  position: fixed;
-  inset-inline: 0;
-  padding: clamp(1rem, 2.4vw, 1.75rem);
+/* Words are cut out of the lines. */
+#names, footer { position: fixed; display: flex; align-items: start; pointer-events: none; }
+#names > *, footer > * { background: var(--ground); pointer-events: auto; }
+#names { inset: 0 auto auto 0; flex-direction: column; font-size: clamp(1.625rem, 3.2vw, 2.75rem); }
+#names > * {
+  min-height: max(2.75rem, 1.16em);
+  padding: 0 0.4em 0 var(--edge);
   display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 1.5rem;
-  pointer-events: none;
+  align-items: center;
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  text-decoration: none;
 }
-.piece header { top: 0; }
-.piece footer { bottom: 0; align-items: center; justify-content: start; flex-wrap: wrap; gap: 0.625rem; }
-.piece :is(header, footer) > * { pointer-events: auto; }
-.piece h1 { font-size: 1.375rem; font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1; }
-.piece header p { margin-top: 0.5rem; max-width: 34ch; }
-.piece button {
+#names a { color: var(--quiet); }
+#names a:is(:hover, :focus-visible) { color: var(--ink); }
+footer { inset: auto 0 0; flex-wrap: wrap; justify-content: end; align-items: end; }
+footer p, footer > a { padding: 0.75rem 1rem; min-height: 2.75rem; }
+footer p { max-width: 30rem; margin-left: auto; }
+.hub footer p { margin-left: 0; }
+
+/* Controls */
+.controls { display: flex; flex-wrap: wrap; align-items: center; padding: 0.5rem 1rem 0.5rem var(--edge); gap: 0.5rem; }
+button {
   min-height: 2.75rem;
   padding: 0 1.125rem;
   border: 0;
-  border-radius: 2px;
+  border-radius: 0;
   background: var(--ink);
   color: var(--ground);
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
 }
-.piece button[aria-pressed="false"] { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-
-/* Where the fluid would run under the one-line descriptions, only screen readers get them. */
-@media (max-aspect-ratio: 13/10), (max-height: 26rem) {
-  .hub li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
-}
-
-/* For pieces that fill the page with pattern: text sits on paper labels. */
-.labelled header > * { background: var(--ground); padding: 0.875rem 1rem; }
-.labelled button { box-shadow: 0 0 0 2px var(--ground); }
-
+button[aria-pressed="false"] { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--quiet); }
+button:focus-visible { outline-offset: 3px; }
 .slider { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
-.slider input { width: min(22rem, 48vw); height: 2.75rem; accent-color: var(--ink); }
+.slider input { width: min(22rem, 44vw); height: 2.75rem; accent-color: var(--ink); }
 output { font-variant-numeric: tabular-nums; }
-.piece .handle {
+.handle {
   position: fixed;
   left: -1.375rem;
   top: -1.375rem;
@@ -111,7 +78,11 @@ output { font-variant-numeric: tabular-nums; }
   height: 2.75rem;
   padding: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--ink) 0 0.3125rem, transparent 0.375rem);
+  background: radial-gradient(circle, var(--ground) 0 0.125rem, var(--ink) 0.1875rem 0.375rem, transparent 0.4375rem);
   cursor: grab;
   touch-action: none;
+}
+@media (max-width: 600px) {
+  footer { justify-content: start; background: var(--ground); }
+  footer p { max-width: none; }
 }

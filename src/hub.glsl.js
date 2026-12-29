@@ -1,151 +1,60 @@
-// Ferrofluid on an enamel tray. The fluid is a height field: a glyph gives the
-// puddle its outline, a hexagonal lattice gives it spikes, the magnet decides
-// how tall they stand.
-export const GLYPHS = ["home", "plate", "rings", "wedge"];
+// The forms the lines take on the home page. Each glyph has a number, its place in this list.
+export const GLYPHS = ["home", "plate", "flow", "focus", "swell"];
 
-export const vertex = `#version 300 es
-in vec2 p;
-void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
-
-export const fragment = `#version 300 es
-precision highp float;
-uniform vec2 uRes;
-uniform float uTime, uPull, uMix, uFocal;
-uniform vec2 uMagnet, uShift;
+export const field = `
+uniform vec2 uHand;
+uniform float uTime, uMix;
 uniform int uFrom, uTo;
-uniform vec3 uEye, uRight, uUp, uFwd, uGround;
-out vec4 outColor;
 
-const float TOP = 0.95;
+float along(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
 
-float bar(vec2 p, vec2 a, vec2 b, float r) {
-  vec2 q = p - a, d = b - a;
-  return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - r;
+// A colossal A, folded out of the page. The hand sets how deep.
+vec2 home(vec2 p) {
+  bool tall = uRes.y > uRes.x;
+  float foot = tall ? -1.18 : -1.35, bar = tall ? -0.42 : -0.5;
+  vec2 top = tall ? vec2(0.02, 1.3) : vec2(0.05, 1.05);
+  vec2 left = vec2(-1.02, foot), right = vec2(tall ? 1.06 : 1.12, foot);
+  float high = (bar - foot) / (top.y - foot), away = min(along(p, left, top), along(p, top, right));
+  float fold = max(0.31 - min(away, along(p, mix(left, top, high), mix(right, top, high))), 0.0);
+  return vec2(-1.25 * fold * (1.0 + 0.12 * sin(uTime * 0.4) + 0.5 * uHand.x), smoothstep(0.0, 0.02, fold) * (0.55 + 0.45 * smoothstep(0.0, 0.31, fold)));
 }
-
-float glyph(vec2 p, int id) {
-  if (id == 0) { // the letter A
-    float legs = min(bar(p, vec2(0.0, -1.0), vec2(-0.8, 0.95), 0.235),
-                     bar(p, vec2(0.0, -1.0), vec2(0.8, 0.95), 0.235));
-    return min(legs, bar(p, vec2(-0.42, 0.38), vec2(0.42, 0.38), 0.17));
+float ring(vec2 q, float m, float n) { return cos(m * PI * q.x) * cos(n * PI * q.y) - cos(n * PI * q.x) * cos(m * PI * q.y); }
+vec2 plate(vec2 p) {
+  vec2 q = p / 2.3 + 0.5;
+  float w = mix(ring(q, 3.0, 5.0), ring(q, 2.0, 5.0), 0.5 + 0.5 * sin(uTime * 0.16)) + 0.3 * ring(q, 1.0, 4.0);
+  return vec2(0.17 * sqrt(w * w + 0.0025), 1.0 - smoothstep(0.0, 0.62, abs(w)));
+}
+vec2 flow(vec2 p) {
+  vec2 q = p;
+  float k = 1.0, a = 0.42;
+  for (int i = 0; i < 4; i++) {
+    q += a * vec2(sin(k * 1.9 * q.y + uTime * 0.08 + float(i) * 1.3), sin(k * 1.6 * q.x - uTime * 0.06 + float(i) * 2.1));
+    k *= 1.45;
+    a *= 0.62;
   }
-  if (id == 1) { // a plate figure: two crossed curves inside a square
-    float cross = abs(abs(p.x) - abs(p.y)) * 0.707 - 0.1;
-    vec2 q = abs(p) - 0.98;
-    float box = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-    return min(max(cross, box), abs(length(p) - 0.62) - 0.11);
-  }
-  if (id == 2) { // ink rings, pulled sideways by a comb
-    p.x += 0.13 * sin(p.y * 3.6 + 0.4);
-    float a = abs(length(p) - 1.0) - 0.11;
-    float b = abs(length(p - vec2(0.07, 0.04)) - 0.6) - 0.11;
-    return min(min(a, b), length(p - vec2(0.12, 0.07)) - 0.24);
-  }
-  // a wedge of glass with a beam through it
-  vec2 q = vec2(abs(p.x), p.y + 0.25);
-  float tri = max(q.x * 0.866 + q.y * -0.5 - 0.42, q.y - 0.86);
-  tri = max(tri, -(tri + 0.2));
-  return min(tri, bar(p, vec2(-1.35, 0.32), vec2(1.35, 0.02), 0.07));
+  return vec2(q.x - p.x, 0.5 + 0.5 * sin(q.x * 5.0 + 0.6 * q.y));
 }
-
-float outline(vec2 p) {
-  p -= uShift;
-  return mix(glyph(p, uFrom), glyph(p, uTo), smoothstep(0.0, 1.0, uMix));
+// Through one lens, one point, and out again.
+vec2 focus(vec2 p) {
+  const float LENS = 0.8;
+  float fall = max(0.62 - 0.1 * (1.0 - p.x * p.x) - p.y, 0.0), k = 1.0 - fall / (0.86 + 0.06 * sin(uTime * 0.3));
+  float from = p.x / (k < 0.0 ? min(k, -0.012) : max(k, 0.012));
+  if (fall == 0.0) return vec2(0.0, 0.12);
+  if (abs(from) < LENS) return vec2(from - p.x, 0.35 + 0.65 * abs(from) / LENS);
+  return vec2(0.0, abs(p.x) < LENS ? -1.0 : 0.05);
 }
-
-float lattice(vec2 p) {
-  float s = cos(p.x) + cos(dot(p, vec2(-0.5, 0.866))) + cos(dot(p, vec2(-0.5, -0.866)));
-  return (s + 1.5) / 4.5;
+vec2 swell(vec2 p) {
+  float far = 1.0 / (0.25 + max(1.3 - p.y, 0.05)), wave = sin(24.0 * far + p.x * 2.0 + uTime) * cos(p.x * 3.0 - uTime * 0.6 + far * 4.0);
+  return vec2(0.09 * wave / (0.4 + far), 0.5 + 0.5 * wave);
 }
-
-float height(vec2 p) {
-  vec2 toMagnet = p - uMagnet;
-  float field = uPull * exp(-dot(toMagnet, toMagnet) * 1.9);
-  float d = outline(p) - 0.09 * field + 0.012 * sin(p.x * 5.0 + uTime) * sin(p.y * 4.0 - uTime * 0.8);
-  float t = clamp(-d / 0.2, 0.0, 1.0);
-  float body = 0.17 * sqrt(t * (2.0 - t));
-  // Spikes lean away from the magnet, so the lattice opens up around it.
-  vec2 q = p - toMagnet * 0.16 * field;
-  float spike = pow(lattice(q * 44.0), 1.7);
-  float swell = 0.5 + 0.5 * sin(uTime * 0.7 + p.x * 2.0 + p.y * 1.3);
-  float tall = 0.012 + 0.016 * swell + 0.52 * field * field + 0.1 * field;
-  return body * (1.0 - 0.45 * field) + smoothstep(0.0, 0.8, t) * spike * tall;
+vec2 form(int id, vec2 p) {
+  if (id == 0) return home(p);
+  if (id == 1) return plate(p);
+  if (id == 2) return flow(p);
+  if (id == 3) return focus(p);
+  return swell(p);
 }
-
-vec3 normalAt(vec2 p) {
-  const float e = 0.004;
-  return normalize(vec3(height(p - vec2(e, 0)) - height(p + vec2(e, 0)), 2.0 * e,
-                        height(p - vec2(0, e)) - height(p + vec2(0, e))));
-}
-
-float strip(float x, float c, float w, float soft) {
-  return smoothstep(w + soft, w, abs(x - c));
-}
-
-// A photographer's tent: two softboxes overhead, two tall ones standing at the
-// horizon (they draw the streaks down each spike), the tray colour below.
-vec3 studio(vec3 r) {
-  vec2 q = r.xz / max(r.y, 0.08);
-  float key = strip(q.x + q.y * 0.35, -0.75, 0.3, 0.12) * strip(q.y, 0.0, 2.6, 0.7);
-  float rim = strip(q.x - q.y * 0.2, 1.25, 0.12, 0.08) * strip(q.y, -0.3, 1.8, 0.5);
-  float around = atan(r.x, -r.z);
-  float wall = strip(r.y, 0.22, 0.34, 0.16);
-  float left = strip(around, -1.15, 0.2, 0.1) * wall;
-  float right = strip(around, 1.9, 0.1, 0.06) * wall;
-  vec3 sky = mix(uGround * 0.07, vec3(0.05, 0.045, 0.06), smoothstep(-0.3, 0.2, r.y));
-  return sky + step(0.0, r.y) * (vec3(1.55, 1.5, 1.45) * key + vec3(1.0, 1.05, 1.15) * rim)
-    + vec3(1.35, 1.3, 1.25) * left + vec3(0.8, 0.9, 1.1) * right;
-}
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-
-void main() {
-  vec2 uv = (2.0 * gl_FragCoord.xy - uRes) / min(uRes.x, uRes.y);
-  vec3 rd = normalize(uRight * uv.x + uUp * uv.y + uFwd * uFocal);
-  float t = max(0.0, (TOP - uEye.y) / rd.y);
-  float floorT = -uEye.y / rd.y;
-  bool wet = false;
-  float last = t;
-  for (int i = 0; i < 110; i++) {
-    vec3 p = uEye + rd * t;
-    float gap = p.y - height(p.xz);
-    if (gap < 0.0015) { wet = true; break; }
-    last = t;
-    t += max(gap * 0.34, 0.0025);
-    if (t > floorT) break;
-  }
-  vec3 color;
-  if (wet) {
-    for (int i = 0; i < 5; i++) {
-      float mid = 0.5 * (last + t);
-      vec3 p = uEye + rd * mid;
-      if (p.y < height(p.xz)) t = mid; else last = mid;
-    }
-    vec3 p = uEye + rd * t;
-    wet = height(p.xz) > 0.004;
-  }
-  if (wet) {
-    vec3 p = uEye + rd * t;
-    vec3 n = normalAt(p.xz);
-    vec3 r = reflect(rd, n);
-    float fresnel = 0.16 + 0.84 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-    float cavity = smoothstep(-0.02, 0.3, p.y + 0.1);
-    color = vec3(0.006, 0.005, 0.008) + studio(r) * fresnel * mix(0.45, 1.0, cavity);
-    color += vec3(1.3) * pow(max(dot(r, normalize(vec3(-0.5, 0.8, -0.25))), 0.0), 220.0);
-    vec3 halfway = normalize(normalize(vec3(-0.75, 0.55, 0.6)) - rd);
-    color += vec3(0.62, 0.6, 0.6) * pow(max(dot(n, halfway), 0.0), 70.0);
-    color += uGround * 0.35 * pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * (1.0 - cavity);
-  } else {
-    vec3 p = uEye + rd * floorT;
-    float d = max(outline(p.xz), 0.0);
-    float shade = 1.0 - 0.55 * exp(-d * 9.0) - 0.2 * exp(-d * 2.2);
-    vec2 lee = p.xz + vec2(-0.1, -0.05);
-    shade *= 1.0 - 0.3 * smoothstep(0.1, -0.08, outline(lee));
-    float sheen = strip(p.x + p.z * 0.35, -2.1, 0.3, 2.2) * 0.022;
-    float fall = 1.0 - 0.07 * dot(p.xz * 0.45, p.xz * 0.45);
-    color = uGround * shade * clamp(fall, 0.6, 1.0) + sheen;
-  }
-  color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
-  color += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 90.0;
-  outColor = vec4(color, 1.0);
+vec2 field(vec2 p) {
+  vec2 now = form(uTo, p);
+  return uMix < 1.0 ? mix(form(uFrom, p), now, uMix) : now;
 }`;

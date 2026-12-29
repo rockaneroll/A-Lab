@@ -4,24 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Prism · A-Lab</title>
-  <meta name="description" content="One white beam, three pieces of glass.">
-  <meta name="theme-color" content="#141019">
+  <meta name="description" content="One sheet of light, three pieces of glass.">
+  <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
+  <style>.handle { transition: opacity 0.4s; } .leaving .handle { opacity: 0; }</style>
   <script type="module" src="main.js"></script>
 </head>
-<body class="piece" style="--ground: #141019; --ink: #f1edf4">
-  <canvas role="img" aria-label="One white beam, three pieces of glass. Up and down arrows aim the beam."></canvas>
-  <header>
-    <div>
-      <h1>Prism</h1>
-      <p>Drag the glass to move it and its corner to turn it. Drag anywhere else to aim the beam.</p>
-    </div>
-    <a href="../../index.html">A-Lab</a>
-  </header>
+<body>
+  <canvas role="img" aria-label="One sheet of light, three pieces of glass. Left and right arrows aim the light."></canvas>
+  <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a><h1>Prism</h1></nav>
   <div id="table"></div>
   <footer>
-    <button id="reset" type="button">Reset</button>
+    <div class="controls"><button id="reset" type="button">Reset</button></div>
+    <p>Drag the glass to move it and its dot to turn it. Drag anywhere else to aim the light.</p>
   </footer>
 </body>
 </html>

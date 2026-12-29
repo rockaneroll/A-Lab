@@ -4,26 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marble · A-Lab</title>
-  <meta name="description" content="Ink on water, combed until it turns to pattern.">
-  <meta name="theme-color" content="#c9dbd3">
+  <meta name="description" content="Lines on water, combed until they turn to pattern.">
+  <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
+  <style>.leaving canvas { opacity: 0; transition: opacity 0.4s; }</style>
   <script type="module" src="main.js"></script>
 </head>
-<body class="piece labelled" style="--ground: #c9dbd3; --ink: #14213d">
-  <canvas role="img" aria-label="Ink on water, combed until it turns to pattern."></canvas>
-  <header>
-    <div>
-      <h1>Marble</h1>
-      <p>Tap for a drop, hold for rings, drag to draw through the ink.</p>
-    </div>
-    <a href="../../index.html">A-Lab</a>
-  </header>
+<body>
+  <canvas role="img" aria-label="Lines on water, combed until they turn to pattern."></canvas>
+  <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a><h1>Marble</h1></nav>
   <footer>
-    <button id="drop" type="button">Drop</button>
-    <button id="comb" type="button">Comb</button>
-    <button id="clear" type="button">Clear</button>
-    <button id="save" type="button">Save SVG</button>
+    <div class="controls">
+      <button id="drop" type="button">Drop</button>
+      <button id="comb" type="button">Comb</button>
+      <button id="clear" type="button">Clear</button>
+      <button id="save" type="button">Save SVG</button>
+    </div>
+    <p>Tap for a drop, hold for more rings, drag to draw through the lines.</p>
   </footer>
 </body>
 </html>

@@ -1,14 +1,7 @@
 // Flat optics: rays, straight edges and circles, Snell's law at every surface.
 
-/** Refractive index of the glass. Stronger dispersion than real glass, so the colours open up. */
+/** Refractive index of the glass. Stronger dispersion than real glass, so the colours part. */
 export const index = (nm) => 1.38 + 36000 / (nm * nm);
-
-export function polygon(sides, r) {
-  return Array.from({ length: sides }, (_, i) => {
-    const a = (i / sides) * Math.PI * 2 - Math.PI / 2;
-    return [r * Math.cos(a), r * Math.sin(a)];
-  });
-}
 
 /** Corner positions of a glass on the table. */
 export function placed({ x, y, turn, corners }) {
@@ -16,20 +9,20 @@ export function placed({ x, y, turn, corners }) {
   return corners.map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
 }
 
-/** Nearest surface ahead: { t, normal (unit, outward), key } or null. */
+/** Nearest surface ahead: { t, normal (unit, outward) } or null. */
 export function hit(x, y, dx, dy, glasses) {
   let best = null;
-  glasses.forEach((glass, g) => {
+  for (const glass of glasses) {
     if (glass.r) {
       const u = x - glass.x, v = y - glass.y;
       const b = u * dx + v * dy;
       const root = b * b - (u * u + v * v - glass.r * glass.r);
-      if (root <= 0) return;
+      if (root <= 0) continue;
       for (const t of [-b - Math.sqrt(root), -b + Math.sqrt(root)]) {
         if (t < 1e-4 || (best && t >= best.t)) continue;
-        best = { t, normal: [(u + dx * t) / glass.r, (v + dy * t) / glass.r], key: `${g}` };
+        best = { t, normal: [(u + dx * t) / glass.r, (v + dy * t) / glass.r] };
       }
-      return;
+      continue;
     }
     const corners = placed(glass);
     corners.forEach(([ax, ay], i) => {
@@ -41,9 +34,9 @@ export function hit(x, y, dx, dy, glasses) {
       const s = ((ax - x) * dy - (ay - y) * dx) / det;
       if (t < 1e-4 || s < 0 || s > 1 || (best && t >= best.t)) return;
       const l = Math.hypot(ex, ey);
-      best = { t, normal: [ey / l, -ex / l], key: `${g}.${i}` };
+      best = { t, normal: [ey / l, -ex / l] };
     });
-  });
+  }
   return best;
 }
 
@@ -58,11 +51,13 @@ export function bend(dx, dy, [nx, ny], n) {
   return [ratio * dx + f * nx, ratio * dy + f * ny, "t"];
 }
 
-/** Follows one ray. `path` is its points, `route` names the surfaces it met. */
-export function trace(x, y, dx, dy, nm, glasses, far = 6000, most = 14) {
-  const path = [[x, y]];
-  let route = "";
-  const n = index(nm);
+/**
+ * Follows one ray through glass of index n. `inside[i]` says whether path[i] to path[i + 1]
+ * runs in glass, and from path[lost] on the ray has been thrown back at least once.
+ */
+export function trace(x, y, dx, dy, n, glasses, far = 6000, most = 14) {
+  const path = [[x, y]], inside = [false];
+  let lost = Infinity;
   for (let i = 0; i < most; i++) {
     const surface = hit(x, y, dx, dy, glasses);
     if (!surface) break;
@@ -71,21 +66,9 @@ export function trace(x, y, dx, dy, nm, glasses, far = 6000, most = 14) {
     path.push([x, y]);
     const next = bend(dx, dy, surface.normal, n);
     [dx, dy] = next;
-    route += `${surface.key}${next[2]} `;
+    if (next[2] === "r") lost = Math.min(lost, path.length - 1);
+    inside.push(inside.at(-1) !== (next[2] === "t"));
   }
   path.push([x + dx * far, y + dy * far]);
-  return { path, route };
-}
-
-const bump = (nm, centre, left, right) => Math.exp(-0.5 * ((nm - centre) / (nm < centre ? left : right)) ** 2);
-
-/** Visible colours, each with linear RGB weights. Together they add up to white. */
-export function spectrum(count) {
-  const bands = Array.from({ length: count }, (_, i) => {
-    const nm = 405 + (i / (count - 1)) * 275;
-    return { nm, rgb: [bump(nm, 605, 34, 60) + 0.28 * bump(nm, 425, 18, 24), bump(nm, 540, 36, 34), bump(nm, 455, 26, 26)] };
-  });
-  const sums = [0, 1, 2].map((c) => bands.reduce((total, { rgb }) => total + rgb[c], 0));
-  for (const { rgb } of bands) for (let c = 0; c < 3; c++) rgb[c] /= sums[c];
-  return bands;
+  return { path, inside, lost };
 }
