@@ -4,6 +4,7 @@ import { mixes } from "../experiments/waveless/mixes.js";
 import { soften } from "../experiments/waveless/effects.js";
 import { depth } from "../experiments/waveless/relief.js";
 import { LOOSE, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, heard, lights, place, plays, round, step, wet } from "../experiments/waveless/score.js";
+import { chordAt, take } from "../experiments/waveless/takes.js";
 import { passages, supply } from "../experiments/waveless/text.js";
 import { track } from "../experiments/waveless/track.js";
 import { pluck } from "../experiments/waveless/voices.js";
@@ -66,10 +67,10 @@ test("letters answer only players that are in", () => {
   }
 });
 
-const rate = 16000, size = Math.round(SIXTEENTH * rate);
+const rate = 16000, long = (mix) => Math.round(take(mix).sixteenth * rate);
 /** Renders `seconds` of music and returns the loudness of every beat, checking each sample on the way. */
 function listen(flavour, seconds) {
-  const play = track(rate), beats = [];
+  const play = track(rate), beats = [], size = long(flavour);
   let last = [0, 0], seam = 0, inside = 0;
   for (let n = 0; n < seconds / SIXTEENTH; n++) {
     const out = play(flavour);
@@ -106,7 +107,7 @@ test("the last stage leaves the music as it is, and only rounds off the hardest 
     was = now;
   }
   for (const mix in mixes) {
-    const play = track(rate);
+    const play = track(rate), size = long(mix);
     let bent = 0;
     for (let n = 0; n < 384; n++) for (const side of play(mix)) for (const v of side) if (Math.abs(v) > 0.7) bent++;
     assert.ok(bent / (384 * 2 * size) < 0.01, `${mix}: ${bent}`);
@@ -117,17 +118,19 @@ test("a note played by hand rings out before it ends", () => {
   for (const tone of [0, 12, 31]) for (const side of pluck(rate, tone)) assert.ok(Math.max(...side.slice(-rate / 200).map(Math.abs)) < 0.001);
 });
 
-/** Eleven seconds of a mix as the player renders it: how hard every 20 ms sets in, and how loud each third of an octave is, in dB. */
-function portrait(mix, rate = 48000, step = 1035) {
+/** Eight bars of a mix as the player renders it: how hard every quarter of a sixteenth sets in, whatever the tempo, and how loud each third of an octave is, in dB. */
+function portrait(mix, rate = 48000) {
   const play = track(rate), mono = [];
+  let step = 0;
   for (let n = 0; n < 256; n++) {
     const [left, right] = play(mix);
+    step = left.length / 4;
     if (n >= 128) left.forEach((v, i) => mono.push(v + right[i]));
   }
   const attacks = [];
-  for (let i = 1, was = 0; i + step <= mono.length; i += step) {
+  for (let k = 0, was = 0; k < mono.length / step; k++) {
     let sum = 0;
-    for (let j = i; j < i + step; j++) sum += (mono[j] - mono[j - 1]) ** 2;
+    for (let j = Math.max(1, Math.round(k * step)); j < Math.round((k + 1) * step); j++) sum += (mono[j] - mono[j - 1]) ** 2;
     attacks.push(Math.max(0, Math.sqrt(sum) - was));
     was = Math.sqrt(sum);
   }
@@ -147,7 +150,7 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 const centred = (list) => { const middle = mean(list); return list.map((v) => v - middle); };
 const product = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
 
-test("every button is another band: other drums, another bass, another sound and another room", () => {
+test("every button is another band: other drums, another bass, another sound, and another tempo or another room", () => {
   const names = Object.keys(mixes), portraits = names.map((name) => portrait(name));
   names.forEach((a, i) => names.slice(i + 1).forEach((b, j) => {
     const [one, two] = [portraits[i], portraits[i + 1 + j]], [p, q] = [centred(one.attacks), centred(two.attacks)];
@@ -156,20 +159,23 @@ test("every button is another band: other drums, another bass, another sound and
     assert.ok(alike < 0.85, `${a} and ${b} strike together: ${alike.toFixed(2)}`);
     assert.ok(apart > 1.5, `${a} and ${b} sound alike: ${apart.toFixed(1)} dB apart`);
     for (const part of ["kick", "snare", "hat", "bass"]) assert.notDeepEqual(mixes[a][part], mixes[b][part], `${a} and ${b} share a ${part}`);
-    const room = ({ desk }) => desk.seconds * desk.room + desk.echo * desk.back;
-    assert.ok(Math.abs(Math.log2(room(mixes[a]) / room(mixes[b]))) > 1, `${a} and ${b} stand in the same room`);
+    const room = ({ desk }) => desk.seconds * desk.room + desk.echo * desk.back, pace = mixes[a].sixteenth / mixes[b].sixteenth;
+    if (Math.abs(pace - 1) < 0.03) assert.ok(Math.abs(Math.log2(room(mixes[a]) / room(mixes[b]))) > 1, `${a} and ${b} keep the same time in the same room`);
   }));
 });
 
 test("a button can be pressed at any moment: the band goes back to that sixteenth and plays on in the new mix", () => {
-  const pressed = track(rate), other = track(rate);
-  for (let n = 0; n < 150; n++) { pressed("deep"); other("deep"); }
-  const saved = pressed.save(), missed = Array.from({ length: 4 }, () => pressed("deep")[0]);
-  pressed.load(saved);
-  for (const was of missed) {
-    const now = pressed("acid");
-    assert.deepEqual(now, other("acid"));
-    assert.ok(Math.sqrt(mean(centred([...now[0]].map((v, i) => v - was[i])).map((v) => v * v))) > 0.02, "heard at once");
+  for (const next of ["acid", "ambient", "garage", "jungle 0A1B"]) { // of the same pace, slower, limping, and off a sheet
+    const pressed = track(rate), other = track(rate);
+    for (let n = 0; n < 150; n++) { pressed("deep"); other("deep"); }
+    const saved = pressed.save(), missed = Array.from({ length: 4 }, () => pressed("deep")[0]);
+    pressed.load(saved);
+    for (const was of missed) {
+      const now = pressed(next);
+      assert.deepEqual(now, other(next));
+      assert.equal(now[0].length, long(next));
+      assert.ok(Math.sqrt(mean(centred(Array.from(was, (v, i) => v - (now[0][i] ?? 0))).map((v) => v * v))) > 0.02, `${next} is heard at once`);
+    }
   }
 });
 
@@ -182,7 +188,7 @@ test("the five players are read off the music: up at a strike, down until the ne
       for (const [player, level] of Object.entries(now)) {
         assert.ok(level >= 0 && level <= 1, `${player} in ${mix}: ${level}`);
         peaks[player] = Math.max(peaks[player] ?? 0, level);
-        if (level > was[player] + 0.02) assert.ok(Math.abs(t - step(Math.round(t / SIXTEENTH))) < 0.012, `${player} in ${mix} rises off the grid at ${t.toFixed(3)}`);
+        if (level > was[player] + 0.02) assert.ok(Math.abs(t - step(Math.round(t / SIXTEENTH), mix)) < 0.012, `${player} in ${mix} rises off the grid at ${t.toFixed(3)}`);
       }
       was = now;
     }
@@ -194,4 +200,43 @@ test("the five players are read off the music: up at a strike, down until the ne
 test("a letter is deepest along the middle of its strokes, and its outline is found between pixels", () => {
   const row = [0, 0, 1, 1, 1, 0.75, 0, 0, 0], deep = depth(Float32Array.from({ length: 9 * 20 }, (_, i) => row[i % 9]), 9);
   assert.deepEqual([...deep.slice(90, 98)], [-1.5, -0.5, 0.5, 1.5, 1.25, 0.25, -0.75, -1.75]);
+});
+
+/** Forty sheets of every band, spread over all the numbers there are. */
+const sheets = Object.keys(mixes).flatMap((band) => Array.from({ length: 40 }, (_, i) => `${band} ${(i * 1637).toString(16).toUpperCase().padStart(4, "0")}`));
+
+test("a sheet is its band in another key, on other chords, with another tune, and always the same for the same number", () => {
+  for (const band in mixes) {
+    const own = sheets.filter((name) => name.startsWith(`${band} `)).map(take), kinds = (what) => new Set(own.map((mix) => JSON.stringify(what(mix)))).size;
+    assert.ok(kinds((mix) => mix.key) >= 5, `${band}: keys`);
+    assert.ok(kinds((mix) => mix.sixteenth) >= 30, `${band}: tempos`);
+    for (const part of ["harmony", "bass", "line"]) assert.ok(kinds((mix) => mix[part]) >= 30, `${band}: ${part}`);
+    for (const mix of own) {
+      assert.equal(mix.lead, mixes[band].lead);
+      assert.deepEqual(mix.kit, mixes[band].kit);
+      assert.ok(Math.abs(mix.sixteenth / mixes[band].sixteenth - 1) < 0.031);
+      near(48000 * mix.sixteenth % 1, 0, `${band} does not end on a whole sample`);
+    }
+  }
+  assert.deepEqual(take("acid 3F2A"), take("acid 3F2A"));
+  assert.equal(take("acid"), mixes.acid);
+});
+const near = (v, to, what) => assert.ok(Math.min(Math.abs(v - to), Math.abs(1 - v - to)) < 1e-6, what);
+
+test("no note of a tune grates against the chord or the bass under it, and all of them fit on the staves", () => {
+  const grates = (a, b) => Math.abs(a - b) % 12 === 1;
+  let struck = 0, grating = 0;
+  for (const name of [...Object.keys(mixes), ...sheets]) {
+    const { bass, chord, line } = take(name);
+    for (let n = 0; n < 512; n++) {
+      const tune = line[n % line.length], low = bass[n % bass.length];
+      for (const { note } of [tune, low].filter(Boolean)) assert.ok(note >= -19 && note <= 26, `${name}, sixteenth ${n}: ${note}`);
+      if (!tune?.hit) continue;
+      const under = [...(chord.some(Boolean) ? chordAt(n, name).voices : []), ...(low ? [low.note] : [])];
+      if (mixes[name]) assert.ok(!under.some((note) => grates(note, tune.note)), `${name}, sixteenth ${n}: ${tune.note} over ${under}`);
+      struck++;
+      if (under.some((note) => grates(note, tune.note))) grating++;
+    }
+  }
+  assert.ok(grating / struck < 0.02, `${grating} of ${struck} grate`);
 });

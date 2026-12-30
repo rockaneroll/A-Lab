@@ -2,7 +2,7 @@
 
 **Small physical experiments you can touch, drawn live in the browser.**
 
-The home page is a score, and the score is a letter. While the music plays, a drum throws whole staves aside, a clap writes them another way, the bass lifts the melody, and a playhead runs along the staves. Press the A and move across it to play its notes. In silence all of them go home and the A stands still. Point at a piece and the notes spell that piece instead.
+The home page is a score, and the score is a letter. While the music plays, a drum throws whole staves aside, a clap writes them another way, the bass lifts the melody, and a playhead runs along the staves. Press the A and move across it to play its notes. In silence all of them go home and the A stands still. Every visit writes another sheet, and its number, such as Garage 3F2A, is also its music: one of eight bands, in a key, at a pace, with chords and a tune that belong to that sheet. Point at a piece and the notes spell that piece instead.
 
 Each piece is one sheet of parallel lines. Nothing is drawn on top of it: a form is only where the lines bend, and how heavy they are there. Every piece opens from the same straight lines and closes back into them.
 
@@ -15,7 +15,7 @@ Beside it stands its instrument panel. What the piece is set to, and what it mea
 | **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away, listen to the plate. |
 | **[Marble](https://alab.anthonyai.online/experiments/marble/index.html)** | Water. The lines float on it like ink, and every kick pulls the comb. | Drop, comb, draw, save the sheet as SVG. |
 | **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. Every snare knocks the light aside. | Move the glass, turn it, aim the light. |
-| **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius over breaks and bass. Every letter is lent, played and given back. | Pick one of three bands, tap or type a letter, drag to filter. Space pauses, F fills the screen. |
+| **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius, played by eight bands. Every letter is lent, played and given back. | Pick a band: deep, acid, dub, jungle, garage, electro, techno or ambient. Tap or type a letter, drag to filter. Space pauses, F fills the screen. |
 
 ## Bend them yourself
 
@@ -44,7 +44,7 @@ To let the notes spell it as well, give the preview a `shape()`: for any point o
 1. Press **Use this template** on GitHub.
 2. Edit `src/site.js`, and replace the name A-Lab in the HTML pages.
 3. Choose the four blues and the few distances at the top of `src/style.css`. Everything follows them.
-4. Rewrite `letter()` in `src/home/figures.js` if your lab does not start with an A, and set how far one visit may differ from the next in `src/home/gene.js`.
+4. Rewrite `letter()` in `src/home/figures.js` if your lab does not start with an A, and set how far one visit may differ from the next: the letter in `src/home/gene.js`, the music in `experiments/waveless/takes.js`. The bands themselves are in `experiments/waveless/mixes.js`.
 5. Delete `CNAME`, or put your own domain in it.
 6. In **Settings > Pages**, deploy from the `main` branch, folder `/`.
 

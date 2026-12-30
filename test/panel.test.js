@@ -5,13 +5,16 @@ import { spread } from "../experiments/chladni/field.js";
 import { cover, disc } from "../experiments/marble/ink.js";
 import { landed } from "../experiments/prism/optics.js";
 import { STEPS, bar } from "../experiments/waveless/bar.js";
-import { mixes, strike } from "../experiments/waveless/mixes.js";
+import { mixes } from "../experiments/waveless/mixes.js";
 import { BAR, ROUND, SIXTEENTH, plays } from "../experiments/waveless/score.js";
+import { strike } from "../experiments/waveless/takes.js";
 import { HEAD, SQUARE, CROSS, STEM, marks } from "../src/home/engrave.js";
 import { experiments } from "../src/site.js";
 import { compose, fours, place } from "../src/staff.js";
 
 const near = (actual, expected, within, what = "") => assert.ok(Math.abs(actual - expected) <= within, `${what} ${actual} is not close to ${expected}`);
+/** Every band as it stands, and two sheets of each. */
+const played = Object.keys(mixes).flatMap((mix) => [mix, `${mix} 0A1B`, `${mix} F35D`]);
 const all = (actual, expected, within) => { assert.equal(actual.length, expected.length); actual.forEach((v, i) => near(v, expected[i], within, `part ${i}:`)); };
 const written = ({ data, count }) => Array.from({ length: count }, (_, i) => [...data.subarray(i * 7, i * 7 + 7)]);
 
@@ -68,7 +71,7 @@ test("light is counted where it lands, and none of it twice", () => {
 
 test("the bar on the panel is the bar being played, in every mix", () => {
   const list = marks(), size = { width: 340, height: 78, columns: STEPS };
-  for (const mix in mixes) for (let first = 0; first < ROUND / SIXTEENTH; first += STEPS) {
+  for (const mix of played) for (let first = 0; first < ROUND / SIXTEENTH; first += STEPS) {
     const { drums, tones } = bar(first + 7, mix), hits = (player) => Array.from({ length: STEPS }, (_, i) => plays(player, (first + i) * SIXTEENTH, mix) && strike(mix, player, first + i) > 0).filter(Boolean).length;
     compose(list, size, drums);
     const heads = written(list).filter(([, , , , kind]) => [HEAD, SQUARE, CROSS].includes(kind));
@@ -80,7 +83,7 @@ test("the bar on the panel is the bar being played, in every mix", () => {
 });
 
 test("a note on the panel swells as it sounds, and never before", () => {
-  for (const mix in mixes) for (let at = 0.5; at < STEPS; at++) {
+  for (const mix of played) for (let at = 0.5; at < STEPS; at++) {
     const { drums, tones } = bar(64, mix, at);
     for (const { from, notes } of [...drums, ...tones]) notes.forEach((note, i) => { if (note) assert.equal(note.lit > 0, from + i <= at, `${mix}, column ${from + i} at ${at}`); });
   }

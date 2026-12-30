@@ -32,7 +32,7 @@ function fresh(seed = Math.floor(Math.random() * 65536)) {
   gene = grow(seed);
   notes = score(gene);
   ruled = spelled = "";
-  $("#number").textContent = gene.name;
+  $("#number").textContent = gene.mix[0].toUpperCase() + gene.mix.slice(1);
   if (!quiet) play();
 }
 

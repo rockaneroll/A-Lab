@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Waveless · A-Lab</title>
-  <meta name="description" content="The Meditations of Marcus Aurelius over breaks and bass. Every letter is lent, then given back.">
+  <meta name="description" content="The Meditations of Marcus Aurelius, played by eight bands. Every letter is lent, then given back.">
   <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
@@ -12,7 +12,27 @@
   <style>
     .window { --pitch: 4px; }
     @media (max-width: 600px), (max-height: 600px) { .window { --pitch: 2.5px; } }
-    @media (min-width: 360px) { .controls button { min-width: 72px; } }
+    /* Eight bands in two rows, and what they share, the button that starts and stops them, on the line above. */
+    #panel .bands { grid-template-columns: 28px 1fr auto; }
+    .bands .controls { grid-column: 1 / 4; display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 10px; }
+    .bands .controls button { min-width: 0; padding: 0; }
+    .bands .aside { align-self: start; min-height: 44px; margin: -12px -8px -12px 0; }
+    /* Where two rows of buttons need more than a row of the page, the reading above gives up its air. */
+    main { --bands: 159px; }
+    #panel .bands { min-height: max(var(--row), var(--bands)); }
+    #panel .read { min-height: min(var(--row), 2 * var(--row) - var(--bands)); }
+    @media (max-height: 779px) {
+      main { --bands: 139px; }
+      #panel :is(.bands, .read) { padding: 10px var(--edge) 8px; }
+      .bands .controls { gap: 6px 8px; padding-top: 6px; }
+      .bands .aside { margin: -18px -8px -6px 0; }
+    }
+    @media (max-width: 639px), (max-aspect-ratio: 5/4) {
+      #panel :is(.bands, .read) { min-height: 0; padding: 14px var(--edge) 18px; }
+      .bands .controls { gap: 8px; margin: 0; padding-top: 12px; }
+      .bands .aside { margin: -12px -8px -12px 0; }
+    }
+    @media (max-width: 639px) and (max-height: 939px), (max-aspect-ratio: 5/4) and (max-height: 939px) { .window { height: max(300px, 100svh - 518px); } }
   </style>
   <script type="module" src="main.js"></script>
 </head>
@@ -21,18 +41,23 @@
     <header>
       <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a></nav>
       <h1>Waveless</h1>
-      <p>The Meditations over breaks and bass.</p>
+      <p>The Meditations, played by eight bands.</p>
     </header>
     <div class="window"><canvas role="img" aria-label="A passage in tall letters over a heap of flat ones, all drawn by bending the lines of the page."></canvas></div>
     <div id="panel">
       <section class="read"><output></output><p id="bar"></p></section>
-      <section>
-        <p>Tap letters, drag to filter. Every button is another band.</p>
+      <section class="bands">
+        <p>Tap letters, drag to filter.</p>
+        <button id="listen" class="aside" type="button">Listen</button>
         <div class="controls">
           <button type="button" data-mix="deep" aria-pressed="false">Deep</button>
           <button type="button" data-mix="acid" aria-pressed="false">Acid</button>
           <button type="button" data-mix="dub" aria-pressed="false">Dub</button>
-          <button id="listen" class="aside" type="button">Listen</button>
+          <button type="button" data-mix="jungle" aria-pressed="false">Jungle</button>
+          <button type="button" data-mix="garage" aria-pressed="false">Garage</button>
+          <button type="button" data-mix="electro" aria-pressed="false">Electro</button>
+          <button type="button" data-mix="techno" aria-pressed="false">Techno</button>
+          <button type="button" data-mix="ambient" aria-pressed="false">Ambient</button>
         </div>
       </section>
       <section><p>Kick, snare and hats, this bar</p><div class="staff"><canvas aria-hidden="true"></canvas></div></section>

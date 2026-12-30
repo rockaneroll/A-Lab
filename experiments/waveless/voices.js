@@ -103,6 +103,14 @@ export const pluck = (rate, semitones) => {
   return fill(pair(0.5, rate), rate, (t) => Math.min(1, t / 0.001, (0.5 - t) / 0.1) * (Math.sin(TAU * hz * t + 0.9 * Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.018)) * Math.exp(-t / 0.11) + 0.18 * Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.03)));
 };
 
+/** A bell, a string or a bent wire: a sine that shakes another one, `ratio` times as fast and by `bend`, hardest in the first `edge` seconds. Gone after `fall`. */
+export function bell(rate, [note], { ratio, bend, edge, fall }) {
+  return trim(fill(pair(fall * 5, rate), rate, (t, side) => {
+    const angle = TAU * pitch(note + (side ? 0.04 : -0.04)) * t;
+    return Math.min(1, t / 0.0015) * Math.exp(-t / fall) * Math.sin(angle + bend * Math.exp(-t / edge) * Math.sin(ratio * angle));
+  }));
+}
+
 /** A chord struck on keys: bright for `edge` seconds, then dull, and gone after `fall`. A little apart on the two sides. */
 export function keys(rate, notes, { bright, dull, edge, fall }) {
   const out = pair(fall * 4.5, rate), [sharp, soft] = [wave(bright), wave(dull)];

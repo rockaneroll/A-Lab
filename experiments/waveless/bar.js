@@ -1,6 +1,6 @@
 // The bar being played, as notes for two staves of the instrument panel.
-import { chordAt, mixes, strike } from "./mixes.js";
 import { SIXTEENTH, plays } from "./score.js";
+import { chordAt, strike, take } from "./takes.js";
 
 export const STEPS = 16; // sixteenths, so columns
 
@@ -38,11 +38,11 @@ export function bar(n, mix, at = null) {
 
   // The bass has a square for every sixteenth it holds, a chord two, its lowest voice and its highest. The line
   // goes over them in round notes, an octave up when it would run into the bass.
-  const { bass, line } = mixes[mix], note = (part, i) => part[(first + i) % part.length];
+  const { bass, line } = take(mix), note = (part, i) => part[(first + i) % part.length];
   for (let i = 0; i < STEPS; i++) {
     if (note(bass, i) && plays("bass", (first + i) * SIXTEENTH, mix)) square(tones, i, rise(note(bass, i).note), note(bass, i).hit);
   }
-  hits("chord").forEach((hit, i) => hit && [0, 3].forEach((voice) => square(tones, i, rise(chordAt(first + i).voices[voice]), hit)));
+  hits("chord").forEach((hit, i) => hit && [0, 3].forEach((voice) => square(tones, i, rise(chordAt(first + i, mix).voices[voice]), hit)));
   beamed(tones, "beamed", hits("line"), (i) => rise(note(line, i).note + (note(line, i).note < LOW + 24 ? 12 : 0)));
   return { drums, tones };
 }

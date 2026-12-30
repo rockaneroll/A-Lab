@@ -1,18 +1,19 @@
 import { soften } from "./effects.js";
 import { ROUND, SIXTEENTH, heard, tune } from "./score.js";
+import { take } from "./takes.js";
 import { track } from "./track.js";
 import { pluck } from "./voices.js";
 
-const RATE = 48000; // a sixteenth is then a whole number of samples
+const RATE = 48000;
 const GRAINS = 4; // loudness readings to a sixteenth
 const AHEAD = 1; // seconds of music kept ready
 const QUIET = { kick: 0, clap: 0, hat: 0, bass: 0, line: 0, loud: 0 };
 
 /** Streams the band into the speakers. */
 export function player() {
-  let audio, band, gate, level, origin = 0;
+  let audio, band, gate, level;
   let queue = []; // the sixteenths handed to the speakers and not yet heard to the end
-  let next = 0; // the first sixteenth not handed over yet
+  let next = 0, due = 0; // the first sixteenth not handed over yet, and the sample it begins with
   let wanted = false; // whether someone has asked for music
   const notes = {};
   const tuneUp = () => (band ??= track(RATE));
@@ -38,7 +39,8 @@ export function player() {
     return source;
   }
 
-  const start = (n) => origin + n * SIXTEENTH;
+  /** When sixteenth n begins, by the speakers' clock. Those still to be made are taken to be as long as the band has them now. */
+  const start = (n) => queue.find((q) => q.n === n)?.at ?? due / RATE + (n - next) * take(self.mix).sixteenth;
 
   /**
    * Keeps music ready, enough for a row of slow frames. A button takes back what has not begun, so it is heard no later
@@ -47,29 +49,41 @@ export function player() {
   function feed() {
     if (!self.playing) return;
     tuneUp(); // before the clock is read: the first time it takes as long as a sixteenth
-    if (start(next) < audio.currentTime + 0.01) origin = Math.ceil((audio.currentTime + 0.1) * RATE) / RATE - next * SIXTEENTH;
-    for (let made = 0; made < 4 && start(next) < audio.currentTime + AHEAD; made++) {
-      const saved = band.save(), sides = band(self.mix);
-      queue.push({ n: next, mix: self.mix, saved, loud: loudness(sides), source: sound(sides, start(next)) });
-      next++;
+    if (due / RATE < audio.currentTime + 0.01) due = Math.ceil((audio.currentTime + 0.1) * RATE);
+    for (let made = 0; made < 4 && due / RATE < audio.currentTime + AHEAD; made++) {
+      const saved = band.save(), sides = band(self.mix), at = due / RATE;
+      queue.push({ n: next++, mix: self.mix, at, long: sides[0].length / RATE, saved, loud: loudness(sides), source: sound(sides, at) });
+      due += sides[0].length;
     }
-    const now = self.now();
-    queue = queue.filter(({ n }) => (n + 2) * SIXTEENTH > now);
+    const now = ears();
+    queue = queue.filter(({ at, long }) => at + 2 * long > now);
   }
   setInterval(feed, 60);
 
-  /** Takes back every sixteenth that has not begun, so that a button is heard from the very next one. */
+  /**
+   * Takes back every sixteenth that has not begun, so that a button is heard from the very next one. What another band
+   * strikes first takes a while to make: that is done ahead, while the old band plays on.
+   */
   function rewind() {
-    const at = queue.findIndex(({ n }) => start(n) > audio.currentTime + 0.01);
+    const coming = () => queue.findIndex((q) => q.at > audio.currentTime + 0.01);
+    const first = coming(), last = band?.save();
+    if (first < 0) return;
+    band.load(queue[first].saved);
+    for (let i = 0; i < 4; i++) band(self.mix);
+    band.load(last);
+    const at = coming();
     if (at < 0) return;
     for (const { source } of queue.slice(at)) source.disconnect();
     band.load(queue[at].saved);
     next = queue[at].n;
+    due = Math.round(queue[at].at * RATE);
     queue.length = at;
   }
 
+  /** What the speakers' clock says of the moment in the listener's ears. */
+  const ears = () => audio.currentTime - (audio.outputLatency || 0);
   /** The sixteenth in the listener's ears. */
-  const present = () => { const n = Math.floor(self.now() / SIXTEENTH); return queue.find((q) => q.n === n); };
+  const present = () => { const now = ears(); return queue.find(({ at, long }) => at <= now && now < at + long); };
 
   const self = {
     mix: "deep",
@@ -77,10 +91,14 @@ export function player() {
     get playing() { return wanted && audio?.state === "running"; },
     /** When each letter was last called by hand, in seconds of music. */
     called: {},
-    /** Seconds of music heard so far. */
-    now: () => (audio ? Math.max(0, audio.currentTime - origin - (audio.outputLatency || 0)) : 0),
+    /** How far the music has been heard, in the seconds of the score: they are all alike there, whatever the pace of the band. */
+    now() {
+      if (!audio) return 0;
+      const clock = ears(), q = queue.findLast(({ at }) => at <= clock) ?? queue[0];
+      return (q ? q.n + Math.min(1, Math.max(0, (clock - q.at) / q.long)) : next) * SIXTEENTH;
+    },
     /** The mix being heard, which follows the button within one sixteenth. */
-    heard: () => present()?.mix ?? self.mix,
+    heard: () => (audio && present()?.mix) || self.mix,
     /**
      * What is being heard, for a picture to follow, every value from 0 to 1. `kick`, `clap`, `hat`, `bass` and
      * `line` jump as high as that player strikes and fall back to 0 as it rings out; `line` is whatever sings on
@@ -88,7 +106,7 @@ export function player() {
      */
     levels() {
       if (!self.playing) return QUIET;
-      const now = self.now(), loud = present()?.loud[Math.floor(((now / SIXTEENTH) % 1) * GRAINS)] ?? 0;
+      const now = self.now(), q = present(), loud = q?.loud[Math.floor(((ears() - q.at) / q.long) * GRAINS)] ?? 0;
       return { ...heard(now % ROUND, self.heard()), loud };
     },
     play(on, mix = self.mix) {
@@ -102,10 +120,10 @@ export function player() {
       if (turned) feed();
     },
     /** The first sixteenth that has not begun. */
-    next: () => Math.ceil((audio.currentTime - origin) / SIXTEENTH),
-    /** Plays a note, in semitones above A2, on sixteenth n, and then its echoes. */
+    next: () => queue.find(({ at }) => at >= audio.currentTime)?.n ?? next,
+    /** Plays a note, in semitones above A2 and moved to the key of the band, on sixteenth n, and then its echoes. */
     pluck(semitones, n = self.next(), gain = 0.28, echoes = 3) {
-      const note = (notes[semitones] ??= pluck(RATE, semitones));
+      const height = semitones + take(self.mix).key, note = (notes[height] ??= pluck(RATE, height));
       for (let i = 0; i <= echoes; i++) sound(note, start(n + i * 3), gain * 0.42 ** i);
     },
     /** Plays a letter's own note. */
@@ -126,7 +144,7 @@ export function player() {
 
 /** How loud each quarter of a sixteenth is, 0 to 1. */
 function loudness([left, right]) {
-  const size = left.length / GRAINS;
+  const size = Math.floor(left.length / GRAINS);
   return Array.from({ length: GRAINS }, (_, k) => {
     let sum = 0;
     for (let i = k * size; i < (k + 1) * size; i++) sum += left[i] ** 2 + right[i] ** 2;

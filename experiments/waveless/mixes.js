@@ -1,4 +1,4 @@
-// The three buttons. Each is a band of its own: when it strikes, what it plays, how it sounds and the room it stands in.
+// The eight buttons. Each is a band of its own: how fast it goes, when it strikes, what it plays, how it sounds and the room it stands in.
 
 /** A rhythm, one sign to a sixteenth: a digit is how hard it strikes, a dot rests. */
 const beat = (...bars) => [...bars.join("")].map((sign) => (sign === "." ? null : { hit: sign / 9 }));
@@ -12,25 +12,53 @@ function notes(length, list) {
   return steps;
 }
 
-/** Eight bars of A minor: a root for the bass, and four voices spread wide above it that keep every tone they can. */
-export const harmony = [
-  { root: -12, voices: [3, 10, 19, 26] }, { root: -12, voices: [3, 10, 19, 26] },
-  { root: -19, voices: [3, 8, 19, 24] }, { root: -16, voices: [3, 10, 19, 24] },
-  { root: -9, voices: [7, 10, 17, 26] }, { root: -9, voices: [7, 10, 17, 26] },
-  { root: -14, voices: [5, 12, 19, 26] }, { root: -17, voices: [5, 10, 14, 24] },
+/** A bass that does the same over every root: `bar` gets a root and the number of its bar, and lists the notes of that bar. */
+const under = (harmony, bar) => notes(128, harmony.flatMap(({ root }, k) => bar(root, k).map(([at, ...note]) => [16 * k + at, ...note])));
+
+/** A chord: a root for the bass and four voices above it. */
+const chord = (root, ...voices) => ({ root, voices });
+
+/** Eight bars of A minor, in voices spread wide that keep every tone they can. */
+const wide = [
+  chord(-12, 3, 10, 19, 26), chord(-12, 3, 10, 19, 26), chord(-19, 3, 8, 19, 24), chord(-16, 3, 10, 19, 24),
+  chord(-9, 7, 10, 17, 26), chord(-9, 7, 10, 17, 26), chord(-14, 5, 12, 19, 26), chord(-17, 5, 10, 14, 24),
 ];
-/** The harmony at sixteenth n. It turns an eighth before the bar does. */
-export const chordAt = (n) => harmony[Math.floor((n + 2) / 16) % 8];
+/** Dark, with a ninth in the middle. */
+const night = [
+  chord(-12, 3, 10, 14, 19), chord(-12, 3, 10, 14, 19), chord(-16, 0, 7, 15, 19), chord(-16, 0, 7, 15, 19),
+  chord(-12, 3, 10, 14, 19), chord(-12, 3, 10, 14, 19), chord(-14, 5, 10, 14, 17), chord(-17, 5, 10, 14, 19),
+];
+/** Close and warm, another one in every bar. */
+const close = [
+  chord(-16, 7, 12, 15, 22), chord(-17, 10, 14, 17, 22), chord(-12, 7, 10, 15, 24), chord(-12, 7, 10, 15, 24),
+  chord(-16, 7, 12, 15, 22), chord(-17, 10, 14, 17, 22), chord(-7, 8, 12, 15, 19), chord(-17, 10, 14, 17, 22),
+];
+/** Three blocks. */
+const blocks = [
+  chord(-12, 12, 15, 19, 24), chord(-12, 12, 15, 19, 24), chord(-12, 12, 15, 19, 24), chord(-12, 12, 15, 19, 24),
+  chord(-16, 12, 15, 19, 24), chord(-16, 12, 15, 19, 24), chord(-14, 10, 15, 17, 22), chord(-14, 10, 15, 17, 22),
+];
+/** One chord that hangs in the air. */
+const hung = Array(8).fill(chord(-12, 3, 10, 17, 22));
+/** Two bars to a chord, and wide open. */
+const slow = [
+  chord(-16, 0, 7, 15, 22), chord(-16, 0, 7, 15, 22), chord(-9, 7, 12, 19, 22), chord(-9, 7, 12, 19, 22),
+  chord(-12, 3, 10, 19, 26), chord(-12, 3, 10, 19, 26), chord(-14, 5, 12, 17, 22), chord(-14, 5, 12, 17, 22),
+];
 
 /**
- * Under the patterns: `kit` is how each struck sound is made, `over` the overtones of the bass, and
- * `desk` the mixing desk. On the desk `low` and `high` are the two ends of the filter in hertz, `pump`
- * is how far the band ducks under the kick, `push` how hard the drums are driven, `fall` how soon a
- * bass note fades, `seconds` how long the room rings, and `gap` the sixteenths between two echoes.
+ * A band first says how long a sixteenth lasts, in seconds, how late every second one comes, as a share of
+ * it, and its key, in semitones above A minor, in which all of it is written. Under the patterns `kit` is
+ * how each struck sound is made, `over` the overtones of the bass, and `desk` the mixing desk. On the desk
+ * `low` and `high` are the two ends of the filter in hertz, `pump` is how far the band ducks under the kick,
+ * `push` how hard the drums are driven, `swell` how slowly a bass note sets in and `fall` how soon it fades,
+ * `twin` a second bass a hair above the first, `seconds` how long the room rings, and `gap` the sixteenths
+ * between two echoes. The line is an `acid` saw, a `solo` voice or struck like a `bell`.
  */
 export const mixes = {
   // A two-step break, a sub that hardly lets go, and wide pads that dip for the kick.
   deep: {
+    sixteenth: 0.08625, late: 0.004 / 0.08625, key: 0, harmony: wide,
     lead: "chord", // whoever carries the band never leaves it
     kick: beat("9.........8....."),
     snare: beat("....9..2.3..9..1", "....9..2.3..9..1", "....9..2.3..9..1", "....9..2.3....9."),
@@ -51,12 +79,13 @@ export const mixes = {
     },
     over: [1, 0.45, 0.22, 0.1, 0.08],
     desk: {
-      kick: 0.5, snare: 0.41, hat: 0.32, ride: 0.23, push: 1.2, bass: 0.225, fall: 12, pad: 0.055, keys: 0.45, acid: 0, solo: 0.08,
+      kick: 0.5, snare: 0.41, hat: 0.32, ride: 0.23, push: 1.2, bass: 0.225, fall: 12, pad: 0.055, keys: 0.45, solo: 0.08,
       low: 700, high: 2600, pump: 0.4, room: 0.15, seconds: 0.9, echo: 0.45, back: 0.35, gap: 2, throw: 0,
     },
   },
   // Three or four kicks to the bar, sixteenth hats, and one saw behind a filter that sweeps down and up again every six sixteenths.
   acid: {
+    sixteenth: 0.08625, late: 0.004 / 0.08625, key: 0, harmony: hung,
     lead: "line",
     kick: beat("9.....7...8.....", "9..7......8..6.."),
     snare: beat("....9..3.3..9.3.", "....9..3.3..9.34"),
@@ -79,19 +108,20 @@ export const mixes = {
     },
     over: [1, 0.6, 0.4, 0.25, 0.15],
     desk: {
-      kick: 0.46, snare: 0.3, hat: 0.26, ride: 0, push: 2.4, bass: 0.26, fall: 0.12, pad: 0, keys: 0, acid: 0.55, solo: 0,
+      kick: 0.46, snare: 0.3, hat: 0.26, ride: 0, push: 2.4, bass: 0.26, fall: 0.12, pad: 0, keys: 0, acid: 0.55,
       low: 750, high: 2800, pump: 0.55, room: 0.06, seconds: 0.45, echo: 0.2, back: 0.15, gap: 3, throw: 0,
     },
   },
   // Half the speed: one kick, one snare, and chords cut short that go on in the echo.
   dub: {
+    sixteenth: 0.08625, late: 0.004 / 0.08625, key: 0, harmony: wide,
     lead: "chord",
     kick: beat("9...............", "9.........5....."),
     snare: beat("........9.......", "........9.....2."),
     hat: beat("....6.......6...", "....6.......6.3."),
     ride: beat("................"),
     chord: beat("....8.......6...", "....8..........."),
-    bass: notes(128, harmony.flatMap(({ root }, bar) => [[16 * bar, root, 5], [16 * bar + 6, root, 2], [16 * bar + 11, root + 7, 3]])),
+    bass: under(wide, (root) => [[0, root, 5], [6, root, 2], [11, root + 7, 3]]),
     line: notes(128, [[22, 24, 2], [54, 19, 2], [86, 22, 2], [118, 17, 2]]),
     kit: {
       kick: { from: 110, to: 47, drop: 0.024, ring: 0.24, click: 0.08, push: 1.2 },
@@ -102,11 +132,143 @@ export const mixes = {
     },
     over: [1, 0.4, 0.2, 0.06, 0.03],
     desk: {
-      kick: 0.57, snare: 0.44, hat: 0.33, ride: 0, push: 1, bass: 0.295, fall: 0.7, pad: 0, keys: 1.32, acid: 0, solo: 0.13,
+      kick: 0.57, snare: 0.44, hat: 0.33, ride: 0, push: 1, bass: 0.295, fall: 0.7, pad: 0, keys: 1.32, solo: 0.13,
       low: 600, high: 2400, pump: 0.15, room: 0.32, seconds: 4.5, echo: 1, back: 0.72, gap: 3, throw: 0.35,
     },
   },
+  // Chopped breaks at full tilt: snares that stutter, a bass of two saws beating against each other, and stabs.
+  jungle: {
+    sixteenth: 0.091, late: 0.03, key: 2, harmony: night,
+    lead: "chord",
+    kick: beat("9.8.......9.....", "9.8.......9.....", "9.8.......9..8..", "..9..8....9....."),
+    snare: beat("....9..5.4..9..5", "....9..5.4..9..5", ".5..9..5.4....9.", ".4..9..5.4..9.68"),
+    hat: beat("7.5.7.5.7.5.7.5."),
+    ride: beat("................", "................", "................", "........7.7.7.7."),
+    chord: beat("9..7............", "................", "9..7..7.........", "................"),
+    bass: under(night, (root, bar) => (bar % 2 ? [[0, root, 3], [6, root + 12, 2, 0.8, true], [8, root, 6]] : [[0, root, 9], [10, root + 7, 2, 0.8, true], [12, root, 2]])),
+    line: notes(128, [[8, 26, 2], [14, 22, 2], [40, 24, 2], [46, 19, 2], [72, 26, 2], [76, 24, 2], [80, 22, 2], [104, 17, 2], [110, 22, 2]]),
+    kit: {
+      kick: { from: 230, to: 63, drop: 0.01, ring: 0.085, click: 0.4, push: 2.2 },
+      snare: { hz: 235, skin: 0.9, ring: 0.045, bright: 3000, snap: 0.06, wires: 2.1, air: 0.15 },
+      hat: { hz: 7000, ring: 0.03, metal: 0.2 },
+      ride: { hz: 7800, ring: 0.12, metal: 0.3 },
+      keys: { bright: [1, 0.5, 0.36, 0.28, 0.23, 0.2, 0.17, 0.15, 0.13, 0.11, 0.1, 0.08], dull: [1, 0.4, 0.2, 0.1], edge: 0.12, fall: 0.12 },
+      bell: { ratio: 1, bend: 1.4, edge: 0.2, fall: 0.35 },
+    },
+    over: [1, 0.6, 0.55, 0.45, 0.38, 0.3, 0.24, 0.18, 0.14, 0.1],
+    desk: {
+      kick: 0.47, snare: 0.33, hat: 0.22, ride: 0.16, push: 1.9, bass: 0.2, swell: 0.01, fall: 2.5, twin: 0.8, pad: 0.03, keys: 1.1, bell: 0.28,
+      low: 600, high: 3800, pump: 0.25, room: 0.12, seconds: 1.3, echo: 0.35, back: 0.4, gap: 3, throw: 0,
+    },
+  },
+  // Two steps with a limp: every second sixteenth drags, the kick skips the third beat, and the bass talks in short words.
+  garage: {
+    sixteenth: 0.1135, late: 0.26, key: -2, harmony: close,
+    lead: "chord",
+    kick: beat("9......6..8.....", "9.....6......8.."),
+    snare: beat("....9.......9..3", "....9..3....9.3."),
+    hat: beat("..85..86.58..5.8", "..85.58..58.5.86"),
+    ride: beat("................"),
+    chord: beat("...8..7.......7.", "...8.....7..6..."),
+    bass: under(close, (root, bar) => (bar % 2
+      ? [[0, root, 2], [3, root + 12, 1, 0.8], [6, root, 1], [9, root, 1, 0.8], [11, root + 7, 1, 0.8, true], [12, root + 12, 1], [13, root, 1]]
+      : [[0, root, 3], [5, root, 1, 0.8], [7, root + 12, 1], [10, root, 2], [13, root + 7, 1, 0.9]])),
+    line: notes(64, [[2, 24, 1], [5, 22, 1, 0.7], [7, 19, 2], [23, 22, 1], [25, 24, 1, 0.7], [27, 26, 2], [34, 24, 1], [37, 19, 1, 0.7], [39, 22, 2], [55, 19, 1], [58, 17, 1, 0.7], [61, 19, 2]]),
+    kit: {
+      kick: { from: 180, to: 62, drop: 0.012, ring: 0.075, click: 0.3, push: 1.8 },
+      snare: { hz: 330, skin: 0.6, ring: 0.025, bright: 2600, snap: 0.035, wires: 3, air: 0.3, hands: 2 },
+      hat: { hz: 8600, ring: 0.022, metal: 0.1 },
+      ride: { hz: 8000, ring: 0.1, metal: 0.1 },
+      keys: { bright: [1, 1, 0.3, 0.8, 0.15, 0.4, 0.08, 0.4], dull: [1, 0.9, 0.1, 0.4], edge: 0.06, fall: 0.12 },
+      bell: { ratio: 2, bend: 2.2, edge: 0.05, fall: 0.13 },
+    },
+    over: [1, 0.8, 0.5, 0.35, 0.3, 0.12, 0.15],
+    desk: {
+      kick: 0.5, snare: 0.4, hat: 0.3, ride: 0, push: 1.3, bass: 0.4, fall: 0.22, pad: 0, keys: 1.15, bell: 0.36,
+      low: 900, high: 3600, pump: 0.3, room: 0.1, seconds: 0.7, echo: 0.3, back: 0.3, gap: 3, throw: 0.1,
+    },
+  },
+  // Machines: a kick that booms, hats like a clock, a square bass in octaves and a melody that never breathes.
+  electro: {
+    sixteenth: 0.12, late: 0, key: 3, harmony: blocks,
+    lead: "line",
+    kick: beat("9..8......7..8..", "9..8..8...7....."),
+    snare: beat("....9.....5.9...", "....9..5....9.6."),
+    hat: beat("8486848684868486"),
+    ride: beat("..............7."),
+    chord: beat("9..9............", "................"),
+    bass: under(blocks, (root) => [[0, root, 1], [2, root, 1, 0.7], [3, root + 12, 1, 0.8], [6, root, 1], [7, root, 1, 0.7], [9, root + 12, 1, 0.8], [11, root, 1], [13, root + 12, 1, 0.7], [14, root, 1, 0.9]]),
+    line: notes(48, [
+      [0, 12, 1], [1, 24, 1, 0.6], [2, 19, 1, 0.7], [4, 15, 1], [5, 24, 1, 0.6], [7, 19, 1, 0.8], [8, 12, 1], [10, 22, 1, 0.8], [11, 19, 1, 0.6], [13, 15, 1, 0.9], [14, 12, 1, 0.6],
+      [16, 12, 1], [17, 24, 1, 0.6], [18, 19, 1, 0.7], [20, 15, 1], [21, 24, 1, 0.6], [23, 19, 1, 0.8], [24, 10, 1], [26, 22, 1, 0.8], [27, 17, 1, 0.6], [29, 15, 1, 0.9], [30, 10, 1, 0.6],
+      [32, 12, 1], [34, 24, 1, 0.7], [36, 26, 1], [37, 24, 1, 0.6], [39, 19, 1, 0.8], [40, 22, 1], [42, 19, 1, 0.7], [44, 15, 1], [46, 10, 1, 0.8],
+    ]),
+    kit: {
+      kick: { from: 130, to: 49, drop: 0.02, ring: 0.3, click: 0.2, push: 1.3 },
+      snare: { hz: 180, skin: 0.8, ring: 0.06, bright: 1900, snap: 0.09, wires: 1.9, air: 0.2 },
+      hat: { hz: 9500, ring: 0.01, metal: 0.5 },
+      ride: { hz: 8200, ring: 0.09, metal: 0.6 },
+      keys: { bright: [1, 0.55, 0.4, 0.33, 0.28, 0.22, 0.2, 0.17, 0.14, 0.12], dull: [1, 0.5, 0.3, 0.2, 0.1], edge: 0.08, fall: 0.07 },
+      bell: { ratio: 2, bend: 1.3, edge: 0.3, fall: 0.07 },
+    },
+    over: [1, 0, 0.45, 0, 0.3, 0, 0.2, 0, 0.14, 0, 0.1],
+    desk: {
+      kick: 0.44, snare: 0.32, hat: 0.42, ride: 0.2, push: 1.5, bass: 0.3, fall: 0.13, pad: 0, keys: 0.6, bell: 0.36,
+      low: 1200, high: 4200, pump: 0.2, room: 0.05, seconds: 0.4, echo: 0.22, back: 0.3, gap: 3, throw: 0,
+    },
+  },
+  // A broken kick driven until it growls, a floor that rumbles between its strokes, and one bent wire going round in fives.
+  techno: {
+    sixteenth: 0.107, late: 0, key: -1, harmony: hung,
+    lead: "line",
+    kick: beat("9..9..8...9..8..", "9..9..8...9.8..7"),
+    snare: beat("............7...", "....3.......7..."),
+    hat: beat("4.8.4.8.4.8.4.8."),
+    ride: beat("................", "................", "................", "..6...6...6...6."),
+    chord: beat("................", ".....8.........."),
+    bass: notes(16, [[1, -12, 1, 0.7], [2, -12, 1, 0.9], [4, -12, 1, 0.7], [5, -12, 1, 0.9], [7, -12, 1, 0.7], [8, -12, 1, 1], [9, -12, 1, 0.7], [11, -12, 1, 0.7], [12, -9, 1, 1], [14, -12, 1, 0.7], [15, -14, 1, 0.9]]),
+    line: notes(20, [[0, 7, 1], [3, 7, 1, 0.5], [5, 10, 1, 0.8], [8, 7, 1, 0.5], [10, 15, 1], [13, 7, 1, 0.5], [15, 5, 1, 0.8], [18, 10, 1, 0.5]]),
+    kit: {
+      kick: { from: 320, to: 51, drop: 0.017, ring: 0.16, click: 0.5, push: 5 },
+      snare: { hz: 260, skin: 0.4, ring: 0.03, bright: 1400, snap: 0.07, wires: 3.4, air: 0.2, hands: 4 },
+      hat: { hz: 7400, ring: 0.03, metal: 0.8 },
+      ride: { hz: 6600, ring: 0.14, metal: 1 },
+      keys: { bright: [1, 0.8, 0.7, 0.55, 0.45, 0.4, 0.3, 0.25, 0.2], dull: [1, 0.4, 0.15], edge: 0.05, fall: 0.08 },
+      bell: { ratio: 1.41, bend: 2.6, edge: 0.035, fall: 0.07 },
+    },
+    over: [1, 0.3, 0.12],
+    desk: {
+      kick: 0.47, snare: 0.45, hat: 0.55, ride: 0.4, push: 2.8, bass: 0.5, fall: 0.09, pad: 0, keys: 1.0, bell: 0.56,
+      low: 350, high: 4200, pump: 0.85, room: 0.2, seconds: 2.4, echo: 0.6, back: 0.6, gap: 3, throw: 0.2,
+    },
+  },
+  // Hardly any drums: a heart, a knock far away, and glass bells over chords that take their time.
+  ambient: {
+    sixteenth: 0.156, late: 0, key: 5, harmony: slow,
+    lead: "chord",
+    kick: beat("8...............", "8.5............."),
+    snare: beat("................", "..........7....."),
+    hat: beat("......7.....4...", "....4.....7....."),
+    ride: beat("................"),
+    chord: beat("8...............", "................"),
+    bass: under(slow, (root, bar) => (bar % 2 ? [[4, root + 7, 9, 0.7]] : [[0, root, 18]])),
+    line: notes(52, [[2, 19, 4], [7, 24, 4, 0.7], [13, 22, 5], [21, 26, 5, 0.8], [27, 15, 4], [34, 19, 3, 0.7], [38, 24, 6], [46, 17, 4, 0.8]]),
+    kit: {
+      kick: { from: 40, to: 52, drop: 0.03, ring: 0.2, click: 0, push: 1 },
+      snare: { hz: 410, skin: 1, ring: 0.05, bright: 1600, snap: 0.03, wires: 0.4, air: 0.02 },
+      hat: { hz: 5600, ring: 0.05, metal: 0 },
+      ride: { hz: 5600, ring: 0.2, metal: 0 },
+      keys: { bright: [1, 0.3, 0.12, 0.06], dull: [1, 0.12], edge: 0.4, fall: 0.6 },
+      bell: { ratio: 3.5, bend: 0.9, edge: 0.16, fall: 0.7 },
+    },
+    over: [1, 0.35, 0.12, 0.05],
+    desk: {
+      kick: 0.3, snare: 0.17, hat: 0.1, ride: 0, push: 1, bass: 0.17, swell: 0.25, fall: 6, pad: 0.044, keys: 0.26, bell: 0.17, fill: 0, crash: 0,
+      low: 500, high: 2400, pump: 0, room: 0.42, seconds: 6, echo: 0.8, back: 0.66, gap: 3, throw: 0.5,
+    },
+  },
 };
-
-/** How hard a player strikes at sixteenth n, 0 to 1. The band, the letters and the page all ask here. */
-export const strike = (mix, player, n) => mixes[mix][player][n % mixes[mix][player].length]?.hit ?? 0;
+// What a desk does not mention is not there. Only the clean start of a bass note, the fill before a passage and the cymbal after it go without saying.
+for (const [name, mix] of Object.entries(mixes)) {
+  Object.assign(mix, { name, desk: { swell: 0.004, twin: 0, acid: 0, solo: 0, bell: 0, fill: 1, crash: 0.12, ...mix.desk } });
+}

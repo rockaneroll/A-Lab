@@ -4,7 +4,8 @@ import { mixes } from "../experiments/waveless/mixes.js";
 import { ear } from "../src/home/ear.js";
 import { BAR, HEAD, STEM, lay, marks, ways, write } from "../src/home/engrave.js";
 import { cells, letter, span } from "../src/home/figures.js";
-import { dice, grow } from "../src/home/gene.js";
+import { dice } from "../experiments/waveless/dice.js";
+import { grow } from "../src/home/gene.js";
 import { score } from "../src/home/score.js";
 
 const seeds = Array.from({ length: 60 }, (_, i) => i * 1093);
@@ -136,8 +137,9 @@ test("notes are beamed in fours and none stands alone", () => {
 test("a sheet is the same for the same number and differs from the next", () => {
   assert.deepEqual(grow(99), grow(99));
   assert.notDeepEqual(grow(99), grow(100));
-  const played = new Set(seeds.map((seed) => grow(seed).mix));
-  assert.deepEqual([...played].sort(), Object.keys(mixes).sort());
+  const played = seeds.map((seed) => grow(seed)), bands = new Set(played.map(({ mix }) => mix.split(" ")[0]));
+  assert.deepEqual([...bands].sort(), Object.keys(mixes).sort());
+  for (const { mix, name } of played) assert.equal(mix.split(" ")[1], name, "the number on the sheet is the number of its music");
 });
 
 test("the ear hears a strike once, when a level rises", () => {
