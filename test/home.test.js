@@ -82,6 +82,70 @@ test("nothing jumps for someone who asks for less motion", () => {
   assert.deepEqual(picture(notes), rest);
 });
 
+/** The same sheet with nothing on it, and a band that has just begun. */
+function empty(seed, bands = 18) {
+  const gene = grow(seed), notes = score(gene, dice(seed)), grid = paper(gene, bands);
+  notes.rule(grid);
+  let beat = 0;
+  const play = (sixteenths) => { for (let i = 0; i < 8 * sixteenths; i++) { beat += 1 / 8; notes.update(0.015, { ...quiet, playing: true, beat, step: Math.floor(beat) }, false); } };
+  play(0.5);
+  return { notes, grid, figure: letter(grid, gene), play, heard: () => ({ ...quiet, playing: true, beat, step: Math.floor(beat) }) };
+}
+const heads = (notes) => kinds(notes, HEAD).map(([x, y]) => [x, y]);
+
+test("the notes fall from the foot up, the top lands on the first beat of the second bar, and all stand where they belong", () => {
+  for (const seed of seeds.slice(0, 12)) {
+    const { notes, grid, figure, play, heard } = empty(seed), staves = Array.from({ length: grid.bands }, (_, r) => r).filter((r) => figure(grid.columns >> 1, r) >= 0 || Array.from({ length: grid.columns }, (_, c) => figure(c, r)).some((part) => part >= 0));
+    const waits = (r) => notes.waits((r + 0.5) / grid.bands);
+    assert.equal(kinds(notes, HEAD).length, 0);
+    notes.drop(figure, heard());
+    assert.ok(staves.every(waits));
+    play(7);
+    assert.ok(!waits(staves.at(-1)) && waits(staves[0]));
+    const up = staves.map((r) => !waits(r));
+    assert.deepEqual(up, up.toSorted(), "no staff is written before the one below it");
+    play(7.5);
+    assert.ok(waits(staves[0]), "not a moment before the beat");
+    play(1);
+    assert.ok(!staves.some(waits), "and not one after it");
+    notes.spell(figure, 0);
+    for (let i = 0; i < 200; i++) notes.update(1 / 30, quiet, false);
+    const there = heads(written(seed).notes);
+    assert.equal(heads(notes).length, there.length);
+    assert.ok(heads(notes).every(([x, y], i) => Math.hypot(x - there[i][0], y - there[i][1]) < 0.1), "where they would stand had they been written there");
+  }
+});
+
+test("leaving, the notes fall off and leave the staves empty, and whatever has just begun to fall can still be written", () => {
+  const { notes, figure, play, heard } = empty(7);
+  notes.spell(figure, 0);
+  play(1);
+  assert.ok(kinds(notes, HEAD).length > 0);
+  notes.shed();
+  play(2);
+  const some = kinds(notes, HEAD).length;
+  play(5);
+  assert.ok(some > 0 && kinds(notes, HEAD).length === 0);
+  assert.equal(kinds(notes, BAR).length, 5 * notes.grid.bands, "the paper stays");
+  notes.drop(figure, heard());
+  play(3);
+  notes.shed();
+  play(8);
+  assert.equal(kinds(notes, HEAD).length, 0);
+});
+
+test("the paper is ruled before the eyes of the reader, and at once for someone who asks for less motion", () => {
+  const long = (notes) => kinds(notes, BAR).reduce((sum, mark) => sum + mark[2] - mark[0], 0), widths = [];
+  const { notes } = empty(7), whole = long(notes);
+  notes.bare();
+  for (let i = 0; i < 30; i++) { notes.update(1 / 30, quiet, false); widths.push(long(notes)); }
+  assert.ok(widths[0] < 0.2 * whole && Math.abs(widths.at(-1) - whole) < 1);
+  assert.deepEqual(widths, widths.toSorted((a, b) => a - b));
+  notes.bare();
+  notes.update(1 / 30, quiet, true);
+  assert.ok(Math.abs(long(notes) - whole) < 1);
+});
+
 test("the page is read from the top, a staff to a bar, in A minor pentatonic", () => {
   for (const seed of seeds) {
     const { gene, grid, notes } = written(seed), bar = (r) => Array.from({ length: 16 }, (_, i) => notes.read(16 * r + i));

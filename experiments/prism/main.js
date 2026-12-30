@@ -16,9 +16,9 @@ const spot = (e) => { const { left, top } = canvas.getBoundingClientRect(); retu
 
 // The page's lines are the light. In glass each one parts into three.
 const colours = [
-  { nm: 420, tone: shade(faint, ink, 0.45) },
-  { nm: 530, tone: shade(faint, ink, 0.75) },
-  { nm: 680, tone: ink },
+  { nm: 420, weight: 0.45 },
+  { nm: 530, weight: 0.75 },
+  { nm: 680, weight: 1 },
 ];
 const glasses = [
   { name: "Triangle", rest: 0, shape: [[0, 0.17], [-0.4, -0.09], [0.4, -0.09]] },
@@ -68,9 +68,9 @@ function engrave() {
   angle.setAttribute("aria-valuetext", `${says}, ${where.toLowerCase()}`);
 }
 
-/** Draws every line of light, falling at `slant`. `open` turns the glass from air (0) to glass (1). */
+/** Draws every line of light, falling at `slant`. `open` turns the glass from air (0) to glass (1): in air the light is the straight lines of the page. */
 function paint(open, slant) {
-  const ratio = canvas.width / width, dx = Math.sin(slant), dy = Math.cos(slant);
+  const ratio = canvas.width / width, dx = Math.sin(slant * open), dy = Math.cos(slant * open);
   const reach = Math.hypot(width, height), count = Math.ceil((0.5 * reach) / pitch);
   const bare = new Path2D(), stray = new Path2D(), inside = colours.map(() => new Path2D()), outside = colours.map(() => new Path2D());
   const stroke = (path, [ax, ay], [bx, by]) => { path.moveTo(ax, ay); path.lineTo(bx, by); };
@@ -90,10 +90,10 @@ function paint(open, slant) {
   context.fillRect(0, 0, width, height);
   const lay = (path, tone, width) => { context.strokeStyle = tone; context.lineWidth = width * pitch; context.stroke(path); };
   lay(bare, faint, THIN);
-  if (open === 0) return lay(outside[0], faint, THIN);
-  lay(stray, colours[0].tone, THIN);
-  colours.forEach(({ tone }, c) => lay(outside[c], tone, THIN + 0.03 * open));
-  colours.forEach(({ tone }, c) => lay(inside[c], tone, THIN + 0.17 * open));
+  const tones = colours.map(({ weight }) => shade(faint, ink, weight * open));
+  lay(stray, tones[0], THIN);
+  tones.forEach((tone, c) => lay(outside[c], tone, THIN + 0.03 * open));
+  tones.forEach((tone, c) => lay(inside[c], tone, THIN + 0.17 * open));
 }
 
 // Every glass has a real button on it, so it can be reached and turned by keyboard.
@@ -187,7 +187,7 @@ loop((dt, time) => {
   engrave();
   if (!dirty && open === was) return;
   dirty = false;
-  was = open;
+  if (open !== was) table.style.opacity = was = open;
   for (const glass of glasses) {
     const [x, y] = glass.r ? [glass.x, glass.y] : placed(glass)[0];
     glass.handle.style.translate = `${x}px ${y}px`;

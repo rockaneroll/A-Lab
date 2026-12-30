@@ -2,9 +2,11 @@
 
 **Small physical experiments you can touch, drawn live in the browser.**
 
-The home page is a score, and the score is a letter. While the music plays, a drum throws whole staves aside, a clap writes them another way, the bass lifts the melody, and a playhead runs along the staves. Press the A and move across it to play its notes. In silence all of them go home and the A stands still. Every visit writes another sheet, and its number, such as Garage 3F2A, is also its music: one of eight bands, in a key, at a pace, with chords and a tune that belong to that sheet. Point at a piece and the notes spell that piece instead.
+The home page is a score, and the score is a letter. It begins as empty staves. Press Listen, and the notes fall onto them with the first sound, from the foot of the letter up. While the music plays, a drum throws whole staves aside, a clap writes them another way, the bass lifts the melody, and a playhead runs along the staves. Press the A and move across it to play its notes. In silence all of them go home and the A stands still. Every visit writes another sheet, and its number, such as Garage 3F2A, is also its music: one of eight bands, in a key, at a pace, with chords and a tune that belong to that sheet. Point at a piece and the notes spell that piece instead.
 
 Each piece is one sheet of parallel lines. Nothing is drawn on top of it: a form is only where the lines bend, and how heavy they are there. Every piece opens from the same straight lines and closes back into them.
+
+Going from the score to a piece, the staves bend into the lines of the piece, and on the way home they bend back. Between two pieces, and wherever the window is too narrow to lay them side by side, a bar line runs across and the next page stands behind it.
 
 Beside it stands its instrument panel. What the piece is set to, and what it measures, is written in notes on staves, like the home page.
 
@@ -62,6 +64,7 @@ src/panel.css       the page of a piece: title, window, instrument panel
 src/staff.js        notes on the staves of a panel
 src/listen.js       what starts and stops the music
 src/walk.js         from page to page without a break in the music
+src/turn.js         how one page takes the place of another
 404.html            the page for addresses that lead nowhere
 experiments/*/      one folder per piece: its page, its preview, its physics
 test/               the letter, the physics, the music and the links
@@ -74,7 +77,7 @@ npm run check                  # Node 22 or newer, nothing to install
 
 The music comes from `experiments/waveless`, synthesised as you listen. It starts with the page where the browser allows that, and with your first press where it does not. From then on it plays without a break, from page to page and behind other tabs, until Stop, or Space. With the lab open in two tabs, the one that began last is heard.
 
-Home, Chladni and Waveless need WebGL2, and say so without it. Marble and Prism use 2D canvas. With reduced motion switched on, pages open at once, the letter keeps its place, and the forms stand still until you touch them.
+Home, Chladni and Waveless need WebGL2, and say so without it. Marble and Prism use 2D canvas. With reduced motion switched on, pages open and change at once, the letter keeps its place, and the forms stand still until you touch them.
 
 ## Licence
 

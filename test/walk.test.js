@@ -1,19 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-/** The first page of a visit, opened at this address, in a browser that is only as real as walk.js needs it. */
-async function visit(pathname) {
-  const window = new EventTarget(), trail = [pathname], heard = [], frames = [], classes = new Set();
+/** The first page of a visit, opened at this address, in a browser that is only as real as walk.js needs it. With `moves` its clock is the test's. */
+async function visit(pathname, moves) {
+  const window = new EventTarget(), trail = [pathname], heard = [], frames = [], classes = new Set(), pen = new Proxy({}, { get: () => () => {}, set: () => true });
+  let clock = 0, due = [];
+  moves?.mock.method(performance, "now", () => clock);
   let at = 0, reloads = 0;
   const base = "https://lab.test", location = { get pathname() { return trail[at]; }, get href() { return base + trail[at]; }, reload: () => reloads++ };
   const list = (set) => ({ add: (name) => set.add(name), remove: (name) => set.delete(name), contains: (name) => set.has(name) });
   Object.assign(globalThis, {
-    window: {}, location, focus() {}, PageTransitionEvent: Event,
+    window: { dispatchEvent: (event) => window.dispatchEvent(event) }, location, focus() {}, PageTransitionEvent: Event, matchMedia: () => ({ matches: !moves }), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1,
+    requestAnimationFrame: (draw) => due.push(draw), cancelAnimationFrame() { due = []; }, getComputedStyle: () => ({ getPropertyValue: (name) => (name === "--pitch" ? "9" : "#00539b") }),
     addEventListener: window.addEventListener.bind(window), dispatchEvent: window.dispatchEvent.bind(window),
     history: { pushState(_, __, href) { trail.splice(++at, Infinity, new URL(href, location.href).pathname); } },
     document: {
-      title: "First", head: { prepend(base) { this.base = base; } }, querySelector: () => document.head.base, body: { classList: list(classes), append: (frame) => frames.push(frame) },
-      createElement: () => Object.assign(new EventTarget(), { classList: list(new Set()), contentWindow: { focus() {} }, remove() { frames.splice(frames.indexOf(this), 1); } }),
+      title: "First", baseURI: base + pathname, head: { prepend(base) { this.base = base; } }, querySelector: (name) => (name === "base" ? document.head.base : null), querySelectorAll: () => [], body: { classList: list(classes), append: (frame) => frames.push(frame) },
+      createElement: (name) => Object.assign(new EventTarget(), { name, style: {}, getContext: () => pen, classList: list(new Set()), contentWindow: { focus() {}, dispatchEvent() {} }, remove() { frames.splice(frames.indexOf(this), 1); } }),
     },
   });
   for (const kind of ["pagehide", "pageshow"]) addEventListener(kind, () => heard.push(kind));
@@ -21,7 +24,9 @@ async function visit(pathname) {
   return {
     walk, heard, frames, classes, trail, reloads: () => reloads,
     /** The page that was asked for last arrives. */
-    arrive(title, known = true) { const frame = frames.at(-1); frame.lab.known = known; frame.contentDocument = { title }; frame.dispatchEvent(new Event("load")); return frame; },
+    arrive(title, known = true) { const frame = frames.at(-1); frame.lab.known = known; frame.contentDocument = { title, baseURI: frame.src, querySelector: () => null, querySelectorAll: () => [] }; frame.dispatchEvent(new Event("load")); return frame; },
+    /** Time goes by, sixty frames a second. */
+    pass(seconds) { for (const until = clock + 1000 * seconds; clock < until; ) { clock += 1000 / 60; const now = due; due = []; for (const draw of now) draw(clock); } },
     back() { at--; window.dispatchEvent(new Event("popstate")); },
   };
 }
@@ -67,4 +72,51 @@ test("a page that is not of this lab gets the window to itself", async () => {
   arrive("Elsewhere", false);
   assert.equal(reloads(), 1);
   assert.ok(!classes.has("covered"));
+});
+
+/** How much of the window a frame leaves free on the left and on the right, in pixels. */
+const free = ({ style }) => style.clipPath.match(/inset\(0 (.+)px 0 (.+)px\)/).slice(1).map(Number).reverse();
+
+test("a page straightens its lines before the next one is drawn over it, from the side its number is on", async (t) => {
+  const { walk, arrive, pass, frames, classes } = await visit("/", t);
+  walk("https://lab.test/experiments/marble/index.html");
+  const marble = arrive("Marble");
+  pass(0.4);
+  assert.ok(!marble.classList.contains("open"), "it is there, but the lines of the first page are not straight yet");
+  pass(0.2);
+  assert.ok(marble.classList.contains("open") && marble.lab.shown);
+  assert.ok(!classes.has("covered"), "the first page is still seen beside it");
+  const [left, right] = free(marble);
+  assert.ok(left === 0 && right > 0 && right < 1000, "a higher number comes from the left, whatever address the first page has by now");
+  pass(1);
+  assert.ok(classes.has("covered"));
+  assert.equal(marble.style.clipPath, "");
+  assert.deepEqual(frames.map(({ name }) => name), ["iframe"], "nothing is left of the turn");
+
+  marble.lab.walk("https://lab.test/experiments/chladni/index.html");
+  const chladni = arrive("Chladni");
+  pass(0.6);
+  assert.equal(frames.filter(({ name }) => name === "iframe").length, 2);
+  assert.ok(free(chladni)[0] > 0 && free(chladni)[1] === 0, "a lower one from the right");
+  pass(1);
+  assert.deepEqual(frames, [chladni]);
+});
+
+test("whoever walks on in the middle of a turn finds it done, and is never led astray", async (t) => {
+  const { walk, arrive, back, pass, frames, classes, heard } = await visit("/", t);
+  walk("https://lab.test/experiments/marble/index.html");
+  const marble = arrive("Marble");
+  pass(0.6);
+  back();
+  assert.ok(classes.has("covered") && marble.style.clipPath === "", "the turn is over at once");
+  pass(0.6);
+  assert.ok(!classes.has("covered") && free(marble)[0] === 0 && free(marble)[1] > 0, "and the page that goes is wiped off from the right");
+  pass(1);
+  assert.deepEqual([frames.length, document.title], [0, "First"]);
+  assert.deepEqual(heard, ["pagehide", "pageshow"]);
+
+  walk("https://lab.test/experiments/marble/index.html");
+  back();
+  pass(2);
+  assert.deepEqual([frames.length, classes.size], [0, 0], "someone who turns back at the door stays on the first page");
 });
