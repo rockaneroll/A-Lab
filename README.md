@@ -4,11 +4,13 @@
 
 The home page is a score, and the score is a letter. It begins as empty staves. Press Listen, and the notes fall onto them with the first sound, from the foot of the letter up. While the music plays, a drum throws whole staves aside, a clap writes them another way, the bass lifts the melody, and a playhead runs along the staves. Press the A and move across it to play its notes. In silence all of them go home and the A stands still. Every visit writes another sheet, and its number, such as Garage 3F2A, is also its music: one of eight bands, in a key, at a pace, with chords and a tune that belong to that sheet. Point at a piece and the notes spell that piece instead.
 
+The sheet can be written on. Draw on the A, and the notes under your hand are written another way and stay so; press a group you wrote to undo it. With the keyboard, the arrows move from group to group, and Enter writes. The address keeps what you wrote, so whoever opens the link finds your sheet and hears its band. **Take this sheet** hangs it on a wall as a poster, to save as a picture or to share as a link.
+
 Each piece is one sheet of parallel lines. Nothing is drawn on top of it: a form is only where the lines bend, and how heavy they are there. Every piece opens from the same straight lines and closes back into them.
 
 Going from the score to a piece, the staves bend into the lines of the piece, and on the way home they bend back. Between two pieces, and wherever the window is too narrow to lay them side by side, a bar line runs across and the next page stands behind it.
 
-Beside it stands its instrument panel. What the piece is set to, and what it measures, is written in notes on staves, like the home page.
+Beside it stands its instrument panel. What the piece is set to, and what it measures, is written in notes on staves, like the home page. Below the panel the piece says how it works, and leads on to the next one, while its window stays in view.
 
 ### [alab.anthonyai.online](https://alab.anthonyai.online/)
 
@@ -16,7 +18,7 @@ Beside it stands its instrument panel. What the piece is set to, and what it mea
 | :-- | :-- | :-- |
 | **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away, sound the plate's own note. |
 | **[Marble](https://alab.anthonyai.online/experiments/marble/index.html)** | Water. The lines float on it like ink, and every kick pulls the comb. | Drop, comb, draw, save the sheet as SVG. |
-| **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. Every snare knocks the light aside. | Move the glass, turn it, aim the light. |
+| **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. Every snare knocks the light aside. | Move the glass, turn it, aim the light. The light aims the band too: from the left only its high notes are left, from the right its low ones. |
 | **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius, played by eight bands. Every letter is lent, played and given back. | Pick a band: deep, acid, dub, jungle, garage, electro, techno or ambient. Tap or type a letter, drag to filter. Space pauses, F fills the screen. |
 
 ## Bend them yourself
@@ -34,17 +36,17 @@ vec2 field(vec2 p) {
 
 That is [`experiments/starter`](experiments/starter/main.js), a dome that follows your hand. To add a piece:
 
-1. Copy `experiments/starter` to `experiments/your-piece`, then write its name, one sentence and the rows of its panel in `index.html`.
+1. Copy `experiments/starter` to `experiments/your-piece`, then write its name, one sentence, the rows of its panel and a note on how it works in `index.html`.
 2. Write your own `field()` in `main.js`. Colour, sharpness, resizing and the opening are done for you.
 3. Do the same in `preview.js`, the small window on the home page, which runs by itself.
-4. Add a line to `src/site.js`. Every page now lists it.
+4. Add a line to `src/site.js`, and every page lists it. Add it to the plain list in `index.html` and to `sitemap.xml` as well, for whoever comes without scripts. `npm run check` says what is missing.
 
 To let the notes spell it as well, give the preview a `shape()`: for any point of the sheet, is it inside the figure or not? [Chladni's](experiments/chladni/preview.js) is a few lines long.
 
 ## Make it your lab
 
 1. Press **Use this template** on GitHub.
-2. Edit `src/site.js`, and replace the name A-Lab and the address in the HTML pages. The pictures that shared links show are in `assets/cards`.
+2. Edit `src/site.js`, and replace the name A-Lab, the author and the address in the HTML pages, in `sitemap.xml` and in `robots.txt`. The pictures that shared links show are in `assets/cards`.
 3. Choose the four blues and the few distances at the top of `src/style.css`. Everything follows them.
 4. Rewrite `letter()` in `src/home/figures.js` if your lab does not start with an A, and set how far one visit may differ from the next: the letter in `src/home/gene.js`, the music in `experiments/waveless/takes.js`. The bands themselves are in `experiments/waveless/mixes.js`.
 5. Delete `CNAME`, or put your own domain in it.
@@ -55,12 +57,12 @@ To let the notes spell it as well, give the preview a `shape()`: for any point o
 No dependencies, no build step, no models, textures or recordings. What you read is what runs.
 
 ```text
-src/home/           the letter, its notes, and the hand that draws them
+src/home/           the letter, its notes, the hand that writes on them, and the poster
 src/lines.js        the lines: one shader, one field() per piece
 src/door.js         straight lines in, straight lines out
-src/names.js        the list of names on every piece
+src/names.js        the list of names on every piece, and the way on to the next
 src/style.css       the colours, the distances and the type
-src/panel.css       the page of a piece: title, window, instrument panel
+src/panel.css       the page of a piece: title, window, instrument panel, notes
 src/staff.js        notes on the staves of a panel
 src/listen.js       what starts and stops the music
 src/walk.js         from page to page without a break in the music

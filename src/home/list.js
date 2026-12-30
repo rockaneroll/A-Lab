@@ -1,8 +1,9 @@
-// The list of pieces. It needs no other file than the names, so that the page leads everywhere even if a drawing fails.
+// The list of pieces, in place of the plain one that stands in the page for whoever reads it without scripts. It needs no other file than the names, so that the page leads everywhere even if a drawing fails.
 import { experiments, site } from "../site.js";
 
 const source = document.querySelector("#source"), list = document.querySelector("#specimens");
 if (source) source.href = site.source;
+list.replaceChildren();
 
 export const items = experiments.map(({ slug, title, line }, i) => {
   const item = document.createElement("li");
