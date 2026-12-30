@@ -72,3 +72,18 @@ export function trace(x, y, dx, dy, n, glasses, far = 6000, most = 14) {
   path.push([x + dx * far, y + dy * far]);
   return { path, inside, lost };
 }
+
+/**
+ * How much light lands on each of `parts` equal stretches of a floor `width` long, given where the rays end.
+ * `even` is how many rays an open sky sends to one: that is 0.5, and 1 is twice as many or more.
+ */
+export function landed(ends, parts, width, even) {
+  const found = new Float32Array(parts);
+  for (const x of ends) {
+    const at = (x / width) * parts - 0.5, k = Math.floor(at);
+    // A ray between two stretches is shared, so that a slow sweep of the light moves the notes slowly.
+    if (found[k] !== undefined) found[k] += 1 - (at - k);
+    if (found[k + 1] !== undefined) found[k + 1] += at - k;
+  }
+  return Array.from(found, (n) => Math.min(1, n / even / 2));
+}

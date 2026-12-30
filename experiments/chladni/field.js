@@ -62,3 +62,17 @@ export function weigh(grains, depth, size) {
   }
 }
 let counts;
+
+/**
+ * How the sand lies across the middle `wide` by `tall` of the plate, in `parts` from left to right.
+ * 0 is bare, 0.5 an even spread and 1 twice as much or more.
+ */
+export function spread(depth, size, parts, wide = 1, tall = 1) {
+  const sums = new Float32Array(parts), cells = new Float32Array(parts);
+  const [left, top] = [wide, tall].map((share) => Math.round((size * (1 - share)) / 2));
+  for (let x = left; x < size - left; x++) {
+    const part = Math.floor(((x - left) * parts) / (size - 2 * left));
+    for (let y = top; y < size - top; y++) { sums[part] += depth[y * size + x]; cells[part]++; }
+  }
+  return Array.from(sums, (sum, i) => Math.min(1, sum / cells[i] / 64));
+}

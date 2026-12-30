@@ -8,20 +8,32 @@
   <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
-  <style>.leaving canvas { opacity: 0; transition: opacity 0.4s; }</style>
+  <link rel="stylesheet" href="../../src/panel.css">
+  <style>.leaving .window canvas { opacity: 0; transition: opacity 0.4s; }</style>
   <script type="module" src="main.js"></script>
 </head>
 <body>
-  <canvas role="img" aria-label="Lines on water, combed until they turn to pattern."></canvas>
-  <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a><h1>Marble</h1></nav>
-  <footer>
-    <div class="controls">
-      <button id="drop" type="button">Drop</button>
-      <button id="comb" type="button">Comb</button>
-      <button id="clear" type="button">Clear</button>
-      <button id="save" type="button">Save SVG</button>
+  <main>
+    <header>
+      <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a></nav>
+      <h1>Marble</h1>
+      <p>Lines on water, combed until they turn to pattern.</p>
+    </header>
+    <div class="window"><canvas role="img" aria-label="Lines on water, combed until they turn to pattern."></canvas></div>
+    <div id="panel">
+      <section class="read"><output></output><p id="kinds"></p></section>
+      <section>
+        <p>Tap for a drop, hold for more rings, drag to draw through the lines.</p>
+        <div class="controls">
+          <button id="drop" type="button">Drop</button>
+          <button id="comb" type="button">Comb</button>
+          <button id="clear" class="aside" type="button">Clear</button>
+          <button id="save" class="aside" type="button" aria-label="Save as SVG">Save</button>
+        </div>
+      </section>
+      <section><p>What was done to the sheet</p><div class="staff"><canvas aria-hidden="true"></canvas></div></section>
+      <section><p>Ink, from left to right</p><div class="staff"><canvas aria-hidden="true"></canvas></div></section>
     </div>
-    <p>Tap for a drop, hold for more rings, drag to draw through the lines.</p>
-  </footer>
+  </main>
 </body>
 </html>

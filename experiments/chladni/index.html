@@ -8,18 +8,26 @@
   <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
+  <link rel="stylesheet" href="../../src/panel.css">
   <script type="module" src="main.js"></script>
 </head>
 <body>
-  <canvas role="img" aria-label="Sand finds the quiet parts of a ringing plate."></canvas>
-  <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a><h1>Chladni</h1></nav>
-  <footer>
-    <div class="controls">
-      <button id="sound" type="button" aria-pressed="false">Sound</button>
-      <label class="slider">Pitch <input id="pitch" type="range" min="0" step="1"></label>
-      <output for="pitch"></output>
+  <main>
+    <header>
+      <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a></nav>
+      <h1>Chladni</h1>
+      <p>Sand finds the quiet parts of a ringing plate.</p>
+    </header>
+    <div class="window"><canvas role="img" aria-label="Sand finds the quiet parts of a ringing plate."></canvas></div>
+    <div id="panel">
+      <section class="read"><output for="pitch"></output><p id="mode"></p></section>
+      <section><label for="pitch">Pitch, 110 to 2486 Hz</label><div class="staff"><canvas aria-hidden="true"></canvas><input id="pitch" type="range" min="0" step="1"></div></section>
+      <section><p>Sand, from left to right</p><div class="staff"><canvas aria-hidden="true"></canvas></div></section>
+      <section>
+        <p>Change the pitch and the figure redraws itself. Drag to sweep the sand away.</p>
+        <div class="controls"><button id="sound" type="button">Listen</button></div>
+      </section>
     </div>
-    <p>Change the pitch and the figure redraws itself. Drag to sweep the sand away.</p>
-  </footer>
+  </main>
 </body>
 </html>

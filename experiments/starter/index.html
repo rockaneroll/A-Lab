@@ -8,13 +8,21 @@
   <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
+  <link rel="stylesheet" href="../../src/panel.css">
   <script type="module" src="main.js"></script>
 </head>
 <body>
-  <canvas role="img" aria-label="Say what this experiment is in one sentence."></canvas>
-  <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a><h1>New piece</h1></nav>
-  <footer>
-    <p>Say what to do here in one short sentence.</p>
-  </footer>
+  <main>
+    <header>
+      <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a></nav>
+      <h1>New piece</h1>
+      <p>Say what this experiment is in one sentence.</p>
+    </header>
+    <div class="window"><canvas role="img" aria-label="Say what this experiment is in one sentence."></canvas></div>
+    <div id="panel">
+      <section class="read"><output></output><p>How far the lines are pushed</p></section>
+      <section><p>Say what to do here in one short sentence.</p></section>
+    </div>
+  </main>
 </body>
 </html>

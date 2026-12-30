@@ -62,7 +62,7 @@ void main() {
 /** "#00539b" as [r, g, b], each 0 to 1. */
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-/** Returns a function that draws a list of marks on the canvas, or null when WebGL2 is missing. The colours are the page's. */
+/** Returns a function that draws a list of marks on the canvas, or null when WebGL2 is missing. The colours are the page's at that moment. */
 export function ink(canvas) {
   const gl = canvas.getContext("webgl2", { antialias: false, premultipliedAlpha: true });
   const program = gl && build(gl, vertex, fragment);
@@ -75,18 +75,17 @@ export function ink(canvas) {
   }
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  const at = (name) => gl.getUniformLocation(program, name), { faint, ink } = page(canvas);
-  gl.uniform3fv(at("uFaint"), rgb(faint));
-  gl.uniform3fv(at("uInk"), rgb(ink));
-  const [size, dense] = [at("uRes"), at("uScale")];
+  const [size, dense, dim, full] = ["uRes", "uScale", "uFaint", "uInk"].map((name) => gl.getUniformLocation(program, name));
 
   return ({ data, count }) => {
-    const { clientWidth: w, clientHeight: h } = canvas, scale = Math.min(devicePixelRatio || 1, 2);
+    const { faint, ink } = page(canvas), { clientWidth: w, clientHeight: h } = canvas, scale = Math.min(devicePixelRatio || 1, 2);
     const [width, height] = [Math.round(w * scale), Math.round(h * scale)];
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     gl.viewport(0, 0, width, height);
     gl.uniform2f(size, w, h);
     gl.uniform1f(dense, scale);
+    gl.uniform3fv(dim, rgb(faint));
+    gl.uniform3fv(full, rgb(ink));
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * 7), gl.DYNAMIC_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);

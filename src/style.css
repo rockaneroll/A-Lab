@@ -6,82 +6,38 @@
   font-display: swap;
 }
 
-/* The whole look: three blues and one distance. The scripts read them from here. */
-:root { --ground: #012169; --faint: #00539b; --ink: #e2e6ed; --quiet: #7ba7dc; --edge: clamp(1.25rem, 2.4vw, 2.25rem); }
+/* The whole look: four blues, two distances and three voices. Pages and scripts read them from here. */
+:root {
+  --ground: #012169;
+  --faint: #00539b;
+  --ink: #e2e6ed;
+  --quiet: #7ba7dc;
+  /* The margin of the page, and the height of a row: six fill the window. */
+  --edge: 32px;
+  --row: calc(max(100vh, 640px) / 6);
+  /* A title is set at 640, a name at 560, everything else at 450. */
+  --name: clamp(26px, min(2.5vw, 4.6vh), 46px);
+  --rule: 1px solid var(--faint);
+}
+@media (max-width: 599px) { :root { --edge: 16px; --name: 26px; } }
+
+/* The distance between two lines. */
 body { --pitch: 8px; }
 @media (max-width: 600px), (max-height: 600px) { body { --pitch: 5px; } }
 
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
 html { background: var(--ground); }
-body {
-  /* The straight lines every page starts and ends with. Line centres sit on the middle of the page. */
-  background: 50% 0 / var(--pitch) 100% repeat linear-gradient(90deg, transparent calc(50% - 0.065 * var(--pitch)), var(--faint) 0 calc(50% + 0.065 * var(--pitch)), transparent 0);
-  color: var(--ink);
-  font: 500 0.9375rem/1.4 Archivo, "Helvetica Neue", Arial, sans-serif;
-  overflow: hidden;
-  -webkit-font-smoothing: antialiased;
-}
-a { color: inherit; }
+body { color: var(--ink); font: 450 0.875rem/1.25rem Archivo, "Helvetica Neue", Arial, sans-serif; overflow: hidden auto; -webkit-font-smoothing: antialiased; }
+h1 { margin-left: -0.045em; font-weight: 640; letter-spacing: -0.05em; line-height: 0.72; white-space: nowrap; }
+h2 { font-size: var(--name); font-weight: 560; letter-spacing: -0.03em; line-height: 1; }
+ol { list-style: none; padding: 0; }
+a { color: inherit; text-decoration: none; }
 button, input { font: inherit; color: inherit; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
-.flat canvas { display: none; }
-.flat footer p::after { content: " This page needs WebGL2, which this browser does not offer."; }
-
-/* Words are cut out of the lines. */
-#names, footer { position: fixed; display: flex; align-items: start; pointer-events: none; }
-#names > *, footer > * { background: var(--ground); pointer-events: auto; }
-#names { inset: 0 auto auto 0; flex-direction: column; font-size: clamp(1.625rem, 3.2vw, 2.75rem); }
-#names > * {
-  min-height: max(2.75rem, 1.16em);
-  padding: 0 0.4em 0 var(--edge);
-  display: flex;
-  align-items: center;
-  font-size: inherit;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1;
-  text-decoration: none;
-}
-#names a { color: var(--quiet); }
-#names a:is(:hover, :focus-visible) { color: var(--ink); }
-footer { inset: auto 0 0; flex-wrap: wrap; justify-content: end; align-items: end; }
-footer p, footer > a { padding: 0.75rem 1rem; min-height: 2.75rem; }
-footer p { max-width: 30rem; margin-left: auto; }
-
-/* Controls */
-.controls { display: flex; flex-wrap: wrap; align-items: center; padding: 0.5rem 1rem 0.5rem var(--edge); gap: 0.5rem; }
-button {
-  min-height: 2.75rem;
-  padding: 0 1.125rem;
-  border: 0;
-  border-radius: 0;
-  background: var(--ink);
-  color: var(--ground);
-  font-weight: 600;
-  cursor: pointer;
-}
-button[aria-pressed="false"] { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--quiet); }
+/* A button is solid; switched on, it is a frame. */
+button { min-height: 2.75rem; padding: 0 1.125rem; border: 0; border-radius: 0; background: var(--ink); color: var(--ground); font-weight: 600; cursor: pointer; }
+button:is(.on, [aria-pressed="true"]) { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 button:focus-visible { outline-offset: 3px; }
-.slider { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
-.slider input { width: min(22rem, 44vw); height: 2.75rem; accent-color: var(--ink); }
-output { font-variant-numeric: tabular-nums; }
-.handle {
-  position: fixed;
-  left: -1.375rem;
-  top: -1.375rem;
-  width: 2.75rem;
-  min-height: 0;
-  height: 2.75rem;
-  padding: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--ground) 0 0.125rem, var(--ink) 0.1875rem 0.375rem, transparent 0.4375rem);
-  cursor: grab;
-  touch-action: none;
-}
-@media (max-width: 600px) {
-  footer { justify-content: start; background: var(--ground); }
-  footer p { max-width: none; }
-}
