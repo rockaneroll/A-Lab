@@ -44,6 +44,41 @@ export function wrap(text, columns) {
   return { words, rows: row + 1 };
 }
 
+/**
+ * The eight ways a text can stand, each a list of cells, one for every letter in reading order. The first is
+ * home, as wrap() sets it. In four of them the last row is filled first, so that words change rows as well.
+ */
+export function stances(text, columns, toss) {
+  const rows = (last) => {
+    const { words, rows } = wrap(last ? text.split(" ").reverse().join(" ") : text, columns);
+    const lines = Array.from({ length: rows }, () => []);
+    for (const { row, letters } of words) last ? lines[rows - 1 - row].unshift(letters.length) : lines[row].push(letters.length);
+    return lines;
+  };
+  /** `at` gets the cells a row leaves free, its words and its cells in use, and says where it starts and what is added after a word or a letter. */
+  const set = (lines, at) => lines.flatMap((sizes, row) => {
+    const used = sizes.reduce((a, b) => a + b, sizes.length - 1);
+    const { start = 0, word = 0, letter = 0 } = at(columns - used, sizes.length, used);
+    let column = start;
+    return sizes.flatMap((size) => {
+      const cells = Array.from({ length: size }, (_, i) => ({ row, column: column + i * (1 + letter) }));
+      column += (size + 1) * (1 + letter) + word;
+      return cells;
+    });
+  });
+  const down = rows(false), up = rows(true);
+  return [
+    set(down, () => ({})),
+    set(down, (free) => ({ start: free / 2 })),
+    set(up, (free) => ({ start: free })),
+    set(down, (free, words) => ({ word: free / Math.max(1, words - 1) })),
+    set(up, (free, _, used) => ({ letter: free / Math.max(1, used - 1) })),
+    set(up, (free) => ({ start: Math.round(toss() * free) })),
+    set(down, (free) => ({ start: free / 2 })),
+    set(up, () => ({})),
+  ];
+}
+
 const pan = (column, columns) => 1.2 * (column / (columns - 1)) - 0.6;
 
 /** Letters for a new round, falling in from above on the sixteenths. */
@@ -71,7 +106,8 @@ export function compose(k, columns, heap, seed) {
   const { words, rows } = wrap(text, columns);
   const stays = { ...supply(k + 1) }, toss = dice(seed);
   const letters = heap.map(({ char, rest }) => ({ char, heap: rest }));
-  const landing = spread(words.length, 110);
+  const landing = spread(words.length, 110), ways = stances(text, columns, dice(seed + 50));
+  let read = 0;
 
   const drops = [];
   words.forEach((word, i) => {
@@ -82,7 +118,9 @@ export function compose(k, columns, heap, seed) {
       const letter = letters
         .filter((l) => l.char === char && !l.cell)
         .reduce((best, l) => (cost(l) < cost(best) ? l : best));
-      Object.assign(letter, { cell: { column, row: word.row }, lands, dries: 0.86 + 0.14 * toss() });
+      const cells = ways.map((way) => way[read]);
+      Object.assign(letter, { cell: cells[0], cells, word: i, lands, dries: 0.86 + 0.14 * toss() });
+      read++;
       letter.leaves = step(320 + Math.floor(toss() * 44));
     });
     drops.push({ at: lands, char: word.letters[0], size: word.letters.length, pan: pan(word.column, columns) });
@@ -156,6 +194,14 @@ export function place({ heap, cell, rest, lands, leaves }, t, view) {
   return { x, y: y + ((rest ? view.layer(rest.layer) : view.floor) - y) * down, up: 1 - down };
 }
 
+/** What a letter rests in at second `t` of its passage: its cell on the page, its place in the heap, or null while it moves. */
+export function rests({ heap, cell, rest, lands, leaves }, t) {
+  if (!heap) return t < lands ? null : rest;
+  if (!cell) return t < STRIKE - 2 ? heap : t < STRIKE - 0.5 ? null : rest;
+  if (t < lands) return t < lands - RISE ? heap : null;
+  return t < leaves ? cell : (t >= leaves + FALL && rest) || null;
+}
+
 /** The same letter always sings the same note: two octaves of A minor pentatonic, ten letters to the lap. */
 export const tune = (char) => {
   const i = (char.charCodeAt(0) - 65) % 10;
@@ -217,13 +263,11 @@ const owners = { "-12": "T", 0: "S", "-9": "N", "-2": "R", "-5": "W", "-7": "PV"
 /**
  * How brightly each letter answers the band at second `t`, 0 to 1. Chords own the vowels, the bass
  * owns B to M, and the line, or the hat when no line is written for a letter, owns the rest.
- * `hop` is how high the kick has thrown whatever lies loose.
  */
 export function lights(t, mix) {
   const glow = (player, heeds) => { const { since, hit } = last(player, t, mix, heeds); return hit * Math.exp(-since / 0.14); };
   const vowel = glow("chord"), low = glow("bass"), acid = mix === "acid" && plays("line", t, mix), top = acid ? 0 : glow("hat");
-  const thrown = Math.min(1, last("kick", t, mix).since / 0.32), lit = { hop: 4 * thrown * (1 - thrown) };
-  const { line } = mixes[mix];
+  const lit = {}, { line } = mixes[mix];
   for (const char of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
     lit[char] = "AEIOU".includes(char) ? vowel : char < "N" ? low
       : acid ? glow("line", (m) => owners[line[m % line.length].note].includes(char)) : top;

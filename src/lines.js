@@ -69,13 +69,11 @@ export function lines(canvas, field) {
   const view = shaderCanvas(canvas, vertex, before + field + after);
   document.body.classList.toggle("flat", !view);
   if (!view) return null;
-  const { ground, faint, ink } = page();
-  const still = { uGround: linear(ground), uFaint: linear(faint), uInk: linear(ink), uSplit: 1 };
   return {
-    /** open: 0 is straight lines, 1 the whole form. */
+    /** open: 0 is straight lines, 1 the whole form. The colours are the page's at this moment, so a piece may change them as it goes. */
     draw(values, open, dt) {
-      const uPitch = (2 * page().pitch) / Math.min(canvas.clientWidth, canvas.clientHeight);
-      view.draw({ ...still, uPitch, uOpen: open, ...values }, dt);
+      const { pitch, ground, faint, ink } = page(), uPitch = (2 * pitch) / Math.min(canvas.clientWidth, canvas.clientHeight);
+      view.draw({ uGround: linear(ground), uFaint: linear(faint), uInk: linear(ink), uSplit: 1, uPitch, uOpen: open, ...values }, dt);
     },
   };
 }
