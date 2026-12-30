@@ -7,22 +7,26 @@ async function visit(pathname, moves) {
   let clock = 0, due = [];
   moves?.mock.method(performance, "now", () => clock);
   let at = 0, reloads = 0;
-  const base = "https://lab.test", location = { get pathname() { return trail[at]; }, get href() { return base + trail[at]; }, reload: () => reloads++ };
+  const base = "https://lab.test", part = (name) => new URL(base + trail[at])[name];
+  const location = { get pathname() { return part("pathname"); }, get search() { return part("search"); }, get hash() { return part("hash"); }, get href() { return base + trail[at]; }, reload: () => reloads++ };
   const list = (set) => ({ add: (name) => set.add(name), remove: (name) => set.delete(name), contains: (name) => set.has(name) });
   Object.assign(globalThis, {
     window: { dispatchEvent: (event) => window.dispatchEvent(event) }, location, focus() {}, PageTransitionEvent: Event, matchMedia: () => ({ matches: !moves }), innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1,
     requestAnimationFrame: (draw) => due.push(draw), cancelAnimationFrame() { due = []; }, getComputedStyle: () => ({ getPropertyValue: (name) => (name === "--pitch" ? "9" : "#00539b") }),
     addEventListener: window.addEventListener.bind(window), dispatchEvent: window.dispatchEvent.bind(window),
-    history: { pushState(_, __, href) { trail.splice(++at, Infinity, new URL(href, location.href).pathname); } },
+    history: {
+      pushState(_, __, href) { const next = new URL(href, location.href).href.slice(base.length); trail.splice(++at, Infinity, next); },
+      replaceState(_, __, href) { trail[at] = new URL(href, location.href).href.slice(base.length); },
+    },
     document: {
       title: "First", baseURI: base + pathname, head: { prepend(base) { this.base = base; } }, querySelector: (name) => (name === "base" ? document.head.base : null), querySelectorAll: () => [], body: { classList: list(classes), append: (frame) => frames.push(frame) },
-      createElement: (name) => Object.assign(new EventTarget(), { name, style: {}, getContext: () => pen, classList: list(new Set()), contentWindow: { focus() {}, dispatchEvent() {} }, remove() { frames.splice(frames.indexOf(this), 1); } }),
+      createElement: (name) => Object.assign(new EventTarget(), { name, style: {}, getContext: () => pen, classList: list(new Set()), told: [], contentWindow: { focus() {}, dispatchEvent({ type }) { frames.at(-1).told.push(type); } }, remove() { frames.splice(frames.indexOf(this), 1); } }),
     },
   });
   for (const kind of ["pagehide", "pageshow"]) addEventListener(kind, () => heard.push(kind));
-  const { walk } = await import(`../src/walk.js?${Math.random()}`);
+  const { walk, mark, marked } = await import(`../src/walk.js?${Math.random()}`);
   return {
-    walk, heard, frames, classes, trail, reloads: () => reloads,
+    walk, mark, marked, heard, frames, classes, trail, reloads: () => reloads,
     /** The page that was asked for last arrives. */
     arrive(title, known = true) { const frame = frames.at(-1); frame.lab.known = known; frame.contentDocument = { title, baseURI: frame.src, querySelector: () => null, querySelectorAll: () => [] }; frame.dispatchEvent(new Event("load")); return frame; },
     /** Time goes by, sixty frames a second. */
@@ -119,4 +123,32 @@ test("whoever walks on in the middle of a turn finds it done, and is never led a
   back();
   pass(2);
   assert.deepEqual([frames.length, classes.size], [0, 0], "someone who turns back at the door stays on the first page");
+});
+
+test("a page says more of its address after a #, and Back goes through what it has said", async () => {
+  const { walk, mark, marked, arrive, back, heard, frames, trail } = await visit("/");
+  mark("#0001");
+  mark("#0002", true);
+  assert.deepEqual(trail, ["/#0001", "/#0002"]);
+  back();
+  assert.equal(marked(), "#0001");
+  assert.deepEqual([heard, frames], [[], []], "nobody has come or gone");
+  walk("https://lab.test/experiments/marble/index.html");
+  arrive("Marble");
+  back();
+  assert.equal(marked(), "#0001");
+  assert.deepEqual(heard, ["pagehide", "pageshow"]);
+});
+
+test("a home page on top of another writes into the address of the window, and hears when it has changed", async () => {
+  const { walk, arrive, back, frames, trail } = await visit("/experiments/marble/");
+  walk("https://lab.test/index.html");
+  const { lab, told } = arrive("Home");
+  lab.mark("#0001");
+  lab.mark("#0002", true);
+  assert.deepEqual(trail.slice(1), ["/index.html#0001", "/index.html#0002"]);
+  back();
+  assert.equal(lab.marked(), "#0001");
+  assert.deepEqual(told, ["hashchange"]);
+  assert.equal(frames.length, 1, "it is not loaded again");
 });

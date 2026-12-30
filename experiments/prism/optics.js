@@ -87,3 +87,13 @@ export function landed(ends, parts, width, even) {
   }
   return Array.from(found, (n) => Math.min(1, n / even / 2));
 }
+
+/**
+ * What a prism does to light, done to sound: the glass spreads it, and where the light comes from decides which end of it
+ * you are at. `slant` runs from -1, light from the far right, which leaves the lowest notes, to 1, from the far left,
+ * which leaves the highest. At 0 all of it is there. Answers what player.filter() takes: cut, bite and low.
+ */
+export function band(slant) {
+  const far = Math.max(0, Math.abs(slant) - 0.04) ** 0.8;
+  return slant < 0 ? [1 - 0.74 * far, 0.45 * far, 0] : [1, 0.3 * far, far];
+}

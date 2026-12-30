@@ -11,6 +11,7 @@ export const SQUARE = 3;
 export const CROSS = 4;
 export const ARC = 5;
 export const DOT = 6;
+const PRINT = -0.9; // the tone of everything printed on the paper before the notes
 
 export function marks(most = 24000) {
   const data = new Float32Array(most * 7);
@@ -24,6 +25,16 @@ export function marks(most = 24000) {
     },
   };
   return list;
+}
+
+/**
+ * Prints the paper: five lines to every staff, and the bar lines through all of them. The first `head` staves are left
+ * out, where a title stands. `drawn(from)` is how far a line has come, 0 to 1, that begins so far down or across.
+ */
+export function paper({ put }, { width, bands, band, head = 0 }, drawn = () => 1) {
+  const space = band / 8, top = head * band + 2 * space, tall = (bands - 0.25) * band - top;
+  for (let r = head; r < bands; r++) for (let i = -2; i < 3; i++) put(BAR, 0, (r + 0.5) * band + i * space, width * drawn(r / bands), (r + 0.5) * band + i * space, 1, PRINT);
+  for (const [x, w] of [[0.5, 1], [width / 4, 1], [width / 2, 1], [(3 * width) / 4, 1], [width - 1.5 * space, 1], [width - 0.35 * space, 0.7 * space]]) put(STEM, x, top, 0, top + tall * drawn(x / width), w, PRINT);
 }
 
 /**

@@ -6,6 +6,9 @@
   <title>Prism · A-Lab</title>
   <meta name="description" content="One sheet of light, folded by glass.">
   <meta name="theme-color" content="#012169">
+  <meta name="author" content="rockaneroll">
+  <link rel="canonical" href="https://alab.anthonyai.online/experiments/prism/">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "CreativeWork", "name": "Prism", "description": "One sheet of light, folded by glass.", "url": "https://alab.anthonyai.online/experiments/prism/", "image": "https://alab.anthonyai.online/assets/cards/prism.png", "isPartOf": {"@type": "WebSite", "name": "A-Lab", "url": "https://alab.anthonyai.online/"}, "author": {"@type": "Person", "name": "rockaneroll", "url": "https://github.com/rockaneroll"}}</script>
   <meta property="og:type" content="website">
   <meta property="og:title" content="Prism · A-Lab">
   <meta property="og:description" content="One sheet of light, folded by glass.">
@@ -14,6 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="apple-touch-icon" href="../../assets/touch.png">
+  <link rel="preload" href="../../assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../../src/style.css">
   <link rel="stylesheet" href="../../src/panel.css">
   <script type="module" src="main.js"></script>
@@ -31,7 +35,7 @@
       <section><label for="angle">Angle of the light, 60° either way</label><div class="staff"><canvas aria-hidden="true"></canvas><input id="angle" type="range" min="-60" max="60" step="0.5" value="0"></div></section>
       <section><p>Light that lands, from left to right</p><div class="staff"><canvas aria-hidden="true"></canvas></div></section>
       <section>
-        <p>Drag the glass to move it and its dot to turn it. Drag anywhere else to aim the light.</p>
+        <p>Drag the glass to move it, its dot to turn it, and anything else to aim the light and the band.</p>
         <div class="controls">
           <button id="reset" type="button">Reset</button>
           <button id="listen" class="aside" type="button">Listen</button>
@@ -39,5 +43,15 @@
       </section>
     </div>
   </main>
+  <aside id="notes" aria-label="How it works">
+    <section>
+      <h2>The glass</h2>
+      <p>Light is slower in glass, so it turns at the surface. Snell’s law says how far: the sine of the angle outside is the sine of the angle inside times the refractive index. A ray that meets the surface from within at too flat an angle cannot leave, and all of it is reflected.</p>
+    </section>
+    <section>
+      <h2>The colours</h2>
+      <p>Glass turns blue further than red. Each line of the page is followed through every surface three times, at 420, 530 and 680 nanometres, and on the way the three part. The index is 1.38 + 36,000 / λ², stronger than in real glass, so that you can see it. The band is split like the light: aim it, and one end is left.</p>
+    </section>
+  </aside>
 </body>
 </html>

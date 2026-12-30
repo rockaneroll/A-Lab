@@ -3,18 +3,21 @@
 // line and nothing is out of place. Struck sound cuts hard, on the frame, and each
 // part then goes home by chance, thirty times a second. The first time, and whenever
 // someone comes back, the notes fall onto empty staves, in time with the band.
+// What a hand writes on the letter stays as it is written, whatever the band does.
 import { RESET, TICK } from "../../experiments/waveless/jitter.js";
 import { SIXTEENTH } from "../../experiments/waveless/score.js";
-import { BAR, STEM, lay, marks, ways, write } from "./engrave.js";
+import { BAR, STEM, lay, marks, paper, ways, write } from "./engrave.js";
+import { melody } from "./gene.js";
+import { rewrite, written } from "./hand.js";
 
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19]; // semitones, minor pentatonic
 const BEATS = 16; // a staff is read in one bar of sixteenths
 const STAY = 0.02; // how likely what the band has read goes home at every tick, much later than the rest
-const STAFF = -0.9; // the tone of everything printed on the paper before the notes
 const PACE = 1 / SIXTEENTH; // sixteenths a second while no band is there to count them
 const RULING = 0.8; // seconds it takes to rule the paper
 
-export function score(gene, toss = Math.random) {
+/** `hand` is what has been written on this sheet before: see hand.js. */
+export function score(gene, toss = Math.random, hand = []) {
   const some = (list) => list[Math.floor(toss() * list.length)];
   const list = marks();
   let grid = null, clock = 0, tick = 0, still = 0, wave = gene.start, swell = 0;
@@ -26,8 +29,11 @@ export function score(gene, toss = Math.random) {
   let air = new Map(); // the groups off their staves: { r, from, to, path }, two moments and the way between them
   let ruled = 1; // how far the paper is ruled, 0 to 1
 
-  /** How high the melody stands in a cell, 0 to 1. */
-  const height = (c, r) => 0.5 + 0.5 * Math.sin(c * gene.run + r * gene.climb + wave + gene.bend * Math.sin(c * 0.07 + r * 0.35 + wave * 0.6));
+  let own = false, mine = new Map(); // whether the letter itself stands on the page, and which of its groups a hand has written
+  let strokes = 0, pen = null, trail = null; // the notation of the stroke under way, null for one that takes back, and where it was last
+  let reach = null; // the group the keyboard has reached: { r, from }
+
+  const song = melody(gene), height = (c, r) => song(c, r, wave);
   const tune = (c, r) => 12 + SCALE[Math.min(8, Math.floor(height(c, r) * 9))] + (r < grid.bands / 3 ? 12 : 0);
 
   /** Where sixteenth n is read: a staff, and a stretch of columns in it. */
@@ -63,10 +69,13 @@ export function score(gene, toss = Math.random) {
     if (head && to) keep(head.r, head.from, to);
   }
 
-  /** The figure that is to stand on the page, and where each staff of it begins and ends. */
-  function set(figure) {
+  /** The figure that is to stand on the page, and where each staff of it begins and ends. Only the letter is written on by hand. */
+  function set(figure, letter = false) {
     const { columns, bands } = grid;
     want = lay(grid, figure);
+    own = letter;
+    mine = own ? written(hand, want, grid) : new Map();
+    if (!own) reach = null;
     ends = Array.from({ length: bands }, (_, r) => {
       const row = want.slice(r * columns, (r + 1) * columns);
       return [row.findIndex(Boolean), row.findLastIndex(Boolean)];
@@ -101,32 +110,67 @@ export function score(gene, toss = Math.random) {
 
   function draw() {
     list.clear();
-    const { width, height: tall, columns, bands, column, band } = grid, foot = (bands - 0.25) * band, space = band / 8;
+    const { width, height: tall, columns, bands, column, band } = grid, space = band / 8;
     // The staves are ruled from the left, one after the other, and the bar lines as the ruler passes them.
-    const drawn = (from) => { const t = Math.min(1, Math.max(0, 1.6 * ruled - 0.6 * from)); return 1 - (1 - t) ** 3; };
-    for (let r = 0; r < bands; r++) for (let i = -2; i < 3; i++) list.put(BAR, 0, (r + 0.5) * band + i * space, width * drawn(r / bands), (r + 0.5) * band + i * space, 1, STAFF);
-    for (const [x, w] of [[0.5, 1], [width / 4, 1], [width / 2, 1], [(3 * width) / 4, 1], [width - 1.5 * space, 1], [width - 0.35 * space, 0.7 * space]]) list.put(STEM, x, 2 * space, 0, 2 * space + (foot - 2 * space) * drawn(x / width), w, STAFF);
+    paper(list, grid, (from) => { const t = Math.min(1, Math.max(0, 1.6 * ruled - 0.6 * from)); return 1 - (1 - t) ** 3; });
     for (let r = 0; r < bands; r++) for (let c = 0; c < columns; ) {
       const group = now[r * columns + c], notes = [];
       if (!group) { c++; continue; }
+      const at = r * columns + group.from, way = want[at] === group ? mine.get(at) : undefined;
       const flight = air.get(group), aside = flight ? 0 : shift[r];
       const y = r * band + (flight ? flight.path(Math.min(1, Math.max(0, (beat - flight.from) / (flight.to - flight.from)))) * tall : 0);
       for (; c < columns && now[r * columns + c] === group; c++) {
         const x = (c + 0.5 + aside) * column, glow = lit[r * columns + c];
-        if (x > space && x < width - 2.2 * space) notes.push({ x, lit: glow, rise: height(c, r) * Math.min(1, Math.max(near[r], glow, 0.6 * swell)) });
+        if (x > space && x < width - 2.2 * space) notes.push({ x, lit: glow, rise: height(c, r) * (way ? 1 : Math.min(1, Math.max(near[r], glow, 0.6 * swell))) });
       }
       if (!notes.length || y < -band || y > tall) continue; // pushed off the paper, or not on it yet
       const load = struck.every && ((group.from >> 2) + r) % struck.every === struck.from ? struck.load : 0;
-      write(list, limb[group.limb] ?? kept[r * columns + group.from] ?? "beamed", notes, {
+      write(list, way ?? limb[group.limb] ?? kept[at] ?? "beamed", notes, {
         y0: y, y1: y + band, space, column, beams: gene.beams, tone: load < 0 ? 0.45 : 1, load: Math.max(0, load) + 0.5 * swell,
       });
     }
     if (head && head.age < 0.1) list.put(STEM, ((head.from + head.to) / 2) * column, head.r * band - space, 0, (head.r + 1) * band + space, 0.5 * space, 1);
+    if (reach) { // a frame
+      const { r, from } = reach, [left, right] = [from - 0.3, from + wide(r, from) + 0.3].map((c) => c * column), [top, end] = [r * band - 2, (r + 1) * band + 2];
+      for (const y of [top, end]) list.put(BAR, left, y, right, y, 2, 1);
+      for (const x of [left, right]) list.put(STEM, x, top - 1, 0, end + 1, 2, 1);
+    }
+  }
+
+  /** The group that belongs in a cell, or none. */
+  const belongs = (r, c) => (r >= 0 && r < grid.bands && c >= 0 && c < grid.columns ? want[r * grid.columns + c] : null);
+  /** How many notes the group has that begins in a cell. */
+  const wide = (r, from) => want.filter((group) => group && group === belongs(r, from)).length;
+  /** Where a point of the page is among the notes as they stand at this moment: staff and column. */
+  const spot = (x, y) => { const r = Math.floor(y / grid.band); return [r, Math.floor(x / grid.column) - (shift[r] ?? 0)]; };
+
+  /** Every stroke has a notation of its own, the one after the last. One that begins on what a hand has written takes it back. */
+  function dip(r, c) {
+    const group = belongs(r, c);
+    pen = group && mine.has(r * grid.columns + group.from) ? null : ways[1 + (strokes++ % (ways.length - 1))];
+  }
+  /** Writes the group in a cell with the pen. */
+  function ink(r, c) {
+    const group = own && belongs(r, c), at = group && r * grid.columns + group.from;
+    if (!group || air.has(group) || (mine.get(at) ?? null) === pen) return;
+    hand = rewrite(hand, want, grid, at, pen);
+    mine = written(hand, want, grid);
+    kept[at] = null;
+    still = 0;
+  }
+  /** Rings the note in a cell and answers it. */
+  function ring(r, c) {
+    const i = r * grid.columns + c;
+    for (const [k, light] of [[0, 1], [-1, 0.5], [1, 0.5]]) if (now[i + k]) lit[i + k] = Math.max(lit[i + k], light);
+    still = 0;
+    return tune(c, r);
   }
 
   return {
     list,
     get grid() { return grid; },
+    /** What has been written on this sheet by hand. */
+    get hand() { return hand; },
     /** Rules the paper anew: { width, height, columns, bands, column, band }, in pixels. Nothing is written on it yet. */
     rule(next) {
       const count = next.columns * next.bands;
@@ -136,13 +180,14 @@ export function score(gene, toss = Math.random) {
       [near, shift] = [new Float32Array(next.bands), new Float32Array(next.bands)];
       ends = Array(next.bands).fill([-1, -1]);
       air = new Map();
+      reach = trail = null;
     },
     /** The paper is bare, and is ruled before the eyes of the reader. */
     bare() { ruled = 0; still = 0; },
-    /** Writes another figure from the left, a whole group at a time, in so many seconds. */
-    spell(figure, seconds) {
+    /** Writes another figure from the left, a whole group at a time, in so many seconds. `letter` says that it is the sheet's own. */
+    spell(figure, seconds, letter) {
       const { columns } = grid, when = new Map();
-      set(figure);
+      set(figure, letter);
       want.forEach((group, i) => {
         const turn = group ?? now[i];
         if (!when.has(turn)) when.set(turn, clock + seconds * ((0.8 * (i % columns)) / columns + 0.2 * toss()));
@@ -153,9 +198,9 @@ export function score(gene, toss = Math.random) {
      * Lets a figure fall onto the staves in time with the band, from the foot up, and its top lands on a strong beat:
      * the first of the next bar when the band has just begun. What stands on the page already leaps up first.
      */
-    drop(figure, heard) {
+    drop(figure, heard, letter) {
       const leap = now.some(Boolean), step = heard.playing ? heard.beat : 0, first = beat - (step % 1);
-      set(figure);
+      set(figure, letter);
       now = want.slice();
       kept.fill(null);
       const all = groups(), staves = [...new Set(all.values())].sort((a, b) => b - a);
@@ -192,16 +237,47 @@ export function score(gene, toss = Math.random) {
       // The beams mean what they say: two are played half as fast as three, and three take a breath in every group.
       return !want[at.r * grid.columns + c] || (gene.beams === 2 ? n % 2 : n % 4 === 3) ? null : tune(c, at.r);
     },
-    /** A hand on the page. Answers the note under it if it is a new one. A press rewrites what is around it. */
-    touch(x, y, press) {
+    /**
+     * A hand on the page. Answers the note under it if it is a new one. Pressed, it is a pen: `how` is "down" where a stroke
+     * begins, "on" while it lasts, and nothing for a hand that only passes. What it writes stays. Around the place where it
+     * comes down the notes scatter for a while, unless they are to keep `calm`.
+     */
+    touch(x, y, how, calm) {
       if (!grid) return null;
-      const { columns, bands } = grid, r = Math.floor(y / grid.band), c = Math.floor(x / grid.column) - (shift[r] ?? 0), i = r * columns + c;
-      if (r < 0 || r >= bands || c < 0 || c >= columns || !now[i] || air.has(now[i]) || (lit[i] > 0.6 && !press)) return null;
-      for (const [k, light] of [[0, 1], [-1, 0.5], [1, 0.5]]) if (now[i + k]) lit[i + k] = Math.max(lit[i + k], light);
-      if (press) for (const [down, along] of [[0, 0], [0, -4], [0, 4], [-1, 0], [1, 0]]) keep(r + down, Math.min(columns - 1, Math.max(0, c + along)), some(ways.slice(1)));
-      still = 0;
-      return tune(c, r);
+      const [r, c] = spot(x, y), i = r * grid.columns + c, [fromX, fromY] = (how === "on" && trail) || [x, y];
+      if (how === "down") dip(r, c);
+      // A quick hand is seen only here and there. It has been everywhere in between.
+      const steps = how ? Math.max(1, Math.ceil(Math.hypot(x - fromX, y - fromY) / (2 * grid.column))) : 0;
+      for (let k = 1; k <= steps; k++) ink(...spot(fromX + ((x - fromX) * k) / steps, fromY + ((y - fromY) * k) / steps));
+      trail = how ? [x, y] : null;
+      if (r < 0 || r >= grid.bands || c < 0 || c >= grid.columns || !now[i] || air.has(now[i]) || (lit[i] > 0.6 && how !== "down")) return null;
+      if (how === "down" && !calm) for (const [down, along] of [[0, -4], [0, 4], [-1, 0], [1, 0]]) keep(r + down, Math.min(grid.columns - 1, Math.max(0, c + along)), some(ways.slice(1)));
+      return ring(r, c);
     },
+    /**
+     * The keyboard on the page goes so many groups along and so many staves down, and says where it is: { staff, staves,
+     * group, groups, way }. The first time it comes to the top of the letter.
+     */
+    step(along, down) {
+      const rows = own ? ends.flatMap(([first], r) => (first < 0 ? [] : [r])) : [], within = (list, i) => list[Math.max(0, Math.min(list.length - 1, i))];
+      if (!rows.length) return null;
+      const r = reach ? within(rows, rows.indexOf(reach.r) + down) : rows[0], row = want.slice(r * grid.columns, (r + 1) * grid.columns).flatMap((group, c) => (group?.from === c ? [c] : []));
+      const [near] = row.map((from, i) => [Math.abs(from - (reach?.from ?? 0)), i]).sort(([a], [b]) => a - b)[0].slice(1);
+      reach = { r, from: within(row, near + (reach ? along : 0)) };
+      still = 0;
+      return { staff: rows.indexOf(r) + 1, staves: rows.length, group: row.indexOf(reach.from) + 1, groups: row.length, way: mine.get(r * grid.columns + reach.from) ?? null };
+    },
+    /** A key pressed there is a hand that comes down, or with `on` one that has moved on. Answers the note. */
+    press(on) {
+      if (!reach) return null;
+      if (!on) dip(reach.r, reach.from);
+      ink(reach.r, reach.from);
+      return ring(reach.r, reach.from + 1);
+    },
+    /** Whether the keyboard is on the page. */
+    get reached() { return Boolean(reach); },
+    /** The keyboard has left the page. */
+    leave() { reach = null; still = 0; },
     /** Moves everything on by dt seconds. `heard` is what an ear() says. With `calm` nothing jumps. */
     update(dt, heard, calm) {
       clock += dt;

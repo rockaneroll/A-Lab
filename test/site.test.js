@@ -74,7 +74,8 @@ test("local links and imports resolve from any subfolder", () => {
 test("pages load nothing from other servers", () => {
   for (const path of files.filter((file) => /\.(html|js|css)$/.test(file) && !file.startsWith("test/"))) {
     const allowed = [site.source, site.address, "http://www.w3.org/2000/svg"];
-    const text = read(path).replace(/<meta property="og:(url|image)" content="[^"]+">/g, ""); // read by whoever shows a shared link, never by the page
+    // Read by whoever lists the page or shows a shared link, and never fetched by the page itself.
+    const text = read(path).replace(/<meta property="og:(url|image)" content="[^"]+">|<link rel="canonical" href="[^"]+">|<script type="application\/ld\+json">[^<]+<\/script>/g, "");
     const urls = [...text.matchAll(/https?:\/\/[^\s"'`)<]+/g)].map(([url]) => url).filter((url) => !allowed.includes(url));
     assert.deepEqual(urls, [], path);
   }
@@ -107,6 +108,30 @@ test("a shared link shows the page's own name and picture", () => {
     assert.equal(says("og:image"), address + picture);
     assert.deepEqual([bytes.toString("latin1", 1, 4), bytes.readUInt32BE(16), bytes.readUInt32BE(20)], ["PNG", 1200, 630], picture);
     assert.ok(bytes.length < 300_000, `${picture} is too heavy`);
+  }
+});
+
+test("whoever lists the lab finds every page, under one address, with its name, its line and its maker", () => {
+  const { address } = site, folders = ["", ...experiments.map(({ slug }) => `experiments/${slug}/`)];
+  for (const folder of folders) {
+    const html = read(`${folder}index.html`), says = (name) => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]+)">`))?.[1];
+    assert.ok(html.includes(`<link rel="canonical" href="${address}${folder}">`), folder);
+    const card = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+    assert.deepEqual([card.url, card.description, card.image], [address + folder, says("description"), says("og:image")], folder);
+    assert.equal(card.name, html.match(/<h1>([^<]+)</)[1], folder);
+    assert.equal(card.author.name, says("author"), folder);
+  }
+  assert.deepEqual([...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc), folders.map((folder) => address + folder));
+  assert.ok(read("robots.txt").includes(`Sitemap: ${address}sitemap.xml\n`));
+  assert.deepEqual([...readFileSync(join(root, "favicon.ico")).subarray(0, 6)], [0, 0, 1, 0, 3, 0], "an icon in three sizes");
+});
+
+test("without scripts the front page still names every piece and leads to it, and every piece says how it works", () => {
+  const list = read("index.html").match(/<ol id="specimens">([^]*?)<\/ol>/)[1];
+  assert.deepEqual([...list.matchAll(/<a href="experiments\/([^/]+)\/index\.html"><h2>([^<]+)<\/h2><p class="line">([^<]+)<\/p><\/a>/g)].map(([, slug, title, line]) => ({ slug, title, line })), experiments);
+  for (const { slug } of experiments) {
+    const notes = read(`experiments/${slug}/index.html`).match(/<aside id="notes"[^>]*>([^]*?)<\/aside>/)[1];
+    assert.ok(notes.match(/<h2>[^<]+<\/h2>\n\s+<p>[^<]{120,}<\/p>/g)?.length >= 2, slug);
   }
 });
 

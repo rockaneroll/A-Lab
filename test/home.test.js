@@ -6,6 +6,8 @@ import { BAR, HEAD, STEM, lay, marks, ways, write } from "../src/home/engrave.js
 import { cells, letter, span } from "../src/home/figures.js";
 import { dice } from "../experiments/waveless/dice.js";
 import { grow } from "../src/home/gene.js";
+import * as hands from "../src/home/hand.js";
+import { RATIO, stand } from "../src/home/print.js";
 import { score } from "../src/home/score.js";
 
 const seeds = Array.from({ length: 60 }, (_, i) => i * 1093);
@@ -22,7 +24,7 @@ const kinds = ({ list }, kind) => Array.from({ length: list.count }, (_, i) => l
 function written(seed, bands = 18) {
   const gene = grow(seed), notes = score(gene, dice(seed)), grid = paper(gene, bands);
   notes.rule(grid);
-  notes.spell(letter(grid, gene), 0);
+  notes.spell(letter(grid, gene), 0, true);
   for (let i = 0; i < 4; i++) notes.update(1 / 30, quiet, false);
   return { gene, grid, notes };
 }
@@ -157,16 +159,89 @@ test("the page is read from the top, a staff to a bar, in A minor pentatonic", (
   }
 });
 
-test("a press answers with the note under it and rewrites the groups around it for a while", () => {
-  const { grid, notes } = written(3), rest = picture(notes), [x, y] = kinds(notes, HEAD)[40];
-  assert.equal(notes.touch(2, 2, true), null);
-  assert.ok(notes.touch(x, y, true) >= 12);
-  assert.equal(notes.touch(x, y, false), null, "a note that still rings is not struck again by passing over it");
+test("a press answers with the note under it, writes its group another way and scatters the ones beside it for a while", () => {
+  const { notes } = written(3), [x, y] = kinds(notes, HEAD)[40];
+  assert.equal(notes.touch(2, 2, "down"), null);
+  assert.deepEqual(notes.hand, []);
+  assert.ok(notes.touch(x, y, "down") >= 12);
+  assert.equal(notes.hand.length, 1);
+  assert.equal(notes.touch(x, y), null, "a note that still rings is not struck again by passing over it");
+  const rest = () => { for (let i = 0; i < 400; i++) notes.update(1 / 60, quiet, false); return picture(notes); };
   notes.update(1 / 60, quiet, false);
-  assert.notDeepEqual(picture(notes), rest);
-  for (let i = 0; i < 400; i++) notes.update(1 / 60, quiet, false);
-  assert.deepEqual(picture(notes), rest);
-  assert.ok(grid.columns > 0);
+  const wild = picture(notes), own = rest();
+  assert.notDeepEqual(wild, own, "its neighbours were written another way as well");
+  assert.deepEqual(rest(), own, "and are as they were");
+});
+
+test("a stroke writes every group on its way in one notation, and begun on one of them it takes them back", () => {
+  const { grid, notes } = written(3), before = picture(notes), heads = kinds(notes, HEAD), foot = Math.max(...heads.map(([, y]) => y)), row = heads.filter(([, y]) => y === foot).map(([x]) => x);
+  const stroke = () => { notes.touch(row[0], foot, "down", true); notes.touch(row[15], foot, "on", true); notes.touch(row[15], foot); };
+  stroke();
+  assert.equal(notes.hand.length, 4, "also those that the pointer has skipped");
+  assert.equal(new Set(notes.hand.map(({ way }) => way)).size, 1);
+  assert.ok(notes.hand.every(({ way }) => way !== ways[0]));
+  const again = score(grow(3), dice(3), notes.hand);
+  again.rule(grid);
+  again.spell(letter(grid, grow(3)), 0, true);
+  assert.deepEqual(again.hand, notes.hand);
+  for (let i = 0; i < 400; i++) { notes.update(1 / 60, quiet, true); again.update(1 / 60, quiet, true); }
+  assert.equal(again.list.count, notes.list.count, "the hand alone brings the sheet back");
+  stroke();
+  assert.deepEqual(notes.hand, []);
+  for (let i = 0; i < 400; i++) notes.update(1 / 60, quiet, true);
+  assert.equal(picture(notes).length, before.length);
+});
+
+test("the keyboard reaches every group, writes where it stands and says where that is", () => {
+  const { notes } = written(3);
+  assert.equal(notes.press(), null, "it has not come to the page yet");
+  let at = notes.step(0, 0), groups = 0;
+  assert.deepEqual([at.staff, at.group, at.way], [1, 1, null]);
+  for (let staff = 1; staff <= at.staves; staff++) {
+    for (let i = 0; i < 99; i++) at = notes.step(-1, 0);
+    assert.deepEqual([at.staff, at.group], [staff, 1]);
+    for (; at.group < at.groups; groups++) at = notes.step(1, 0);
+    groups++;
+    if (staff < at.staves) at = notes.step(0, 1);
+  }
+  assert.equal(groups * 4, kinds(notes, HEAD).length);
+  assert.ok(notes.press() >= 12);
+  const { way } = notes.step(0, 0);
+  assert.ok(ways.includes(way));
+  notes.step(-1, 0);
+  notes.press(true);
+  assert.equal(notes.step(0, 0).way, way, "Shift writes on in the same notation");
+  notes.press();
+  assert.equal(notes.hand.length, 1);
+  notes.leave();
+  assert.equal(notes.reached, false);
+});
+
+test("an address holds the sheet and all that is written on it, for a page of any size", () => {
+  const { address, asked, rewrite, written: marked } = hands, toss = dice(7);
+  for (const seed of seeds.slice(0, 20)) {
+    const gene = grow(seed), sheet = (bands) => { const grid = paper(gene, bands); return [lay(grid, letter(grid, gene)), grid]; }, [cells, grid] = sheet(18);
+    const begins = [...new Set(cells.filter(Boolean))].map(({ from }, i, all) => all[i] && cells.indexOf(all[i]) - (cells.indexOf(all[i]) % grid.columns) + from).filter(() => toss() < 0.4);
+    let hand = [];
+    for (const at of begins) hand = rewrite(hand, cells, grid, at, ways[1 + Math.floor(toss() * (ways.length - 1))]);
+    const read = asked(address(gene, hand));
+    assert.deepEqual(read, { seed, hand });
+    assert.deepEqual([...marked(read.hand, cells, grid).keys()].sort((a, b) => a - b), [...begins].sort((a, b) => a - b));
+    for (const bands of [10, 13, 24]) for (const at of marked(hand, ...sheet(bands)).keys()) assert.ok(sheet(bands)[0][at], "on a page of another size every one still stands on notes");
+    for (const at of begins) hand = rewrite(hand, cells, grid, at, null);
+    assert.deepEqual(hand, []);
+  }
+  assert.equal(address(grow(0xfdf8)), "#FDF8");
+  assert.deepEqual(asked("#fdf8"), { seed: 0xfdf8, hand: [] });
+  for (const other of ["", "#", "#wall", "#FDF", "#FDF8-", "#FDF8-ab", "#FDF80"]) assert.equal(asked(other), null, other);
+});
+
+test("where the letter of the poster stands is known, so that the one of the page can go there", () => {
+  for (const seed of seeds) for (const bands of [10, 13, 18, 30]) {
+    const { middle, foot, column } = stand(grow(seed), bands), wide = span(bands - 2, grow(seed)) * column;
+    assert.ok(middle - wide / 2 > 0.04 && middle + wide / 2 < 0.96, `${seed} at ${bands}`);
+    assert.ok(foot > 0.5 && foot < RATIO - 0.2);
+  }
 });
 
 test("whatever way a group is written, it stays on its own staff", () => {

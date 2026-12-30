@@ -16,6 +16,10 @@ export const shown = () => !host || host.shown;
 /** Goes to another page of the lab. */
 export const walk = host?.walk ?? go;
 
+/** What the address of the page says after its "#", and how it is told to say something else. `keep` leaves the last one for Back. */
+export const marked = host?.marked ?? (() => location.hash);
+export const mark = host?.mark ?? ((end, keep) => history[keep ? "pushState" : "replaceState"](null, "", location.pathname + location.search + end));
+
 const place = ({ pathname }) => pathname.replace(/index\.html$/, "");
 const own = { place: place(location), title: document.title };
 let on = null, coming = null; // the page on top, and the one that is still loading
@@ -50,11 +54,13 @@ function then(next) {
 /** Shows the page that the address names. */
 function show() {
   finish?.();
+  if (on && !coming && place(new URL(on.src)) === place(location)) return on.contentWindow.dispatchEvent(new Event("hashchange")); // the same one, marked otherwise
+  const leaving = coming;
   cancelAnimationFrame(frame);
   coming?.remove();
   coming = ready = null;
   const home = place(location) === own.place;
-  if (home && !on) return tell("pageshow"); // it was about to leave, and stays
+  if (home && !on) return leaving && tell("pageshow"); // it was about to leave, and stays
   (on?.contentWindow ?? window).dispatchEvent(new Event("leave"));
   shut = calm() ? 0 : SHUT;
   if (shut) count();
@@ -66,7 +72,7 @@ function show() {
     focus();
     finish = turn({ from: old.contentDocument, to: document, top: old, open: () => tell("pageshow"), done() { finish = null; old.remove(); } });
   });
-  const next = coming = document.createElement("iframe"), lab = next.lab = { walk: go, player };
+  const next = coming = document.createElement("iframe"), lab = next.lab = { walk: go, player, marked, mark };
   next.allowFullscreen = true;
   next.addEventListener("load", () => {
     if (next !== coming) return;

@@ -6,7 +6,7 @@ import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
 import { fours, staff } from "../../src/staff.js";
 import { player } from "../waveless/player.js";
-import { index, landed, placed, trace } from "./optics.js";
+import { band, index, landed, placed, trace } from "./optics.js";
 
 const [canvas, scale, floor] = document.querySelectorAll("canvas");
 const context = canvas.getContext("2d");
@@ -61,7 +61,8 @@ function engrave() {
   groups[5].notes.push(arc[24]);
   writeScale(groups, at);
   writeFloor(fours(landed(ends, NOTES, width, (3 * width * Math.cos(light.angle)) / (NOTES * pitch)).map((rise) => ({ rise }))));
-  const says = `${Math.abs(degrees).toFixed(1)}°`, where = says === "0.0°" ? "Light from straight above" : `Light from the ${degrees > 0 ? "left" : "right"}`;
+  const says = `${Math.abs(degrees).toFixed(1)}°`, side = Math.abs(slant) > 0.1 ? (slant > 0 ? ", the high notes" : ", the low notes") : "";
+  const where = says === "0.0°" ? "Light from straight above" : `Light from the ${degrees > 0 ? "left" : "right"}${side}`;
   if (readout.textContent === says && from.textContent === where) return;
   [readout.textContent, from.textContent] = [says, where];
   angle.value = -degrees;
@@ -174,7 +175,9 @@ const music = player("acid"), hear = ear(music), { begin, show } = listen(music)
 
 resize();
 begin();
-let was = -1, knock = 0;
+let was = -1, knock = 0, slant = 0, left = false;
+addEventListener("leave", () => { left = true; if (slant) music.filter(...band(slant = 0)); }); // the band goes on without this page
+addEventListener("pageshow", () => { left = false; });
 loop((dt, time) => {
   const open = door(dt), { struck, clap } = hear(), before = knock;
   show();
@@ -184,6 +187,9 @@ loop((dt, time) => {
   if (knock || before) dirty = true;
   // Until someone takes over, the light sways a little to show it is live.
   if (!touched) { light.angle = 0.06 * open * Math.sin(time * 0.5); dirty = true; }
+  // The same glass stands before the band: aim the light, and you hear one end of it.
+  const next = touched && music.playing && !left ? (light.angle / MOST) * open : 0;
+  if (next !== slant) music.filter(...band(slant = next));
   engrave();
   if (!dirty && open === was) return;
   dirty = false;

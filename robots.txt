@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alab.anthonyai.online/sitemap.xml
