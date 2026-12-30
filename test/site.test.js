@@ -3,7 +3,6 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import { field, GLYPHS } from "../src/hub.glsl.js";
 import { linear, shade } from "../src/lines.js";
 import { experiments, site } from "../src/site.js";
 
@@ -15,29 +14,27 @@ const files = readdirSync(root, { recursive: true, withFileTypes: true })
   .filter((path) => !/^(\.git|node_modules)\//.test(path));
 const pages = files.filter((path) => path.endsWith(".html"));
 
-test("every experiment on the home page has its own page, and every page is listed", () => {
+test("every experiment on the home page has its own page and its own window, and every page is listed", async () => {
   const folders = readdirSync(join(root, "experiments"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== "starter").map((entry) => entry.name).sort();
-  assert.deepEqual(experiments.map(({ slug }) => slug).sort(), folders);
-  for (const { slug, title, line, glyph } of experiments) {
-    assert.ok(title && line, `${slug} needs a title and a line`);
+    .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  assert.deepEqual([...experiments.map(({ slug }) => slug), "starter"].sort(), folders);
+  for (const { slug, title, line } of experiments) assert.ok(title && line, `${slug} needs a title and a line`);
+  for (const slug of folders) {
     assert.ok(existsSync(join(root, "experiments", slug, "index.html")), `${slug} has no index.html`);
-    assert.ok(glyph === undefined || GLYPHS.includes(glyph), `${slug} asks for an unknown glyph: ${glyph}`);
+    assert.equal(typeof (await import(`../experiments/${slug}/preview.js`)).preview, "function", `${slug} has no preview`);
   }
 });
 
-test("the shader draws every glyph by its own number", () => {
-  GLYPHS.slice(0, -1).forEach((_, i) => assert.match(field, new RegExp(`id == ${i}\\b`)));
-  assert.doesNotMatch(field, new RegExp(`id == ${GLYPHS.length - 1}\\b`), "the last glyph is the fall-through");
-});
-
 test("every page that bends lines sets every value its field asks for, and no others", () => {
-  const drawn = files.filter((path) => /^(src\/hub|experiments\/.*\/main)\.js$/.test(path) && /\blines\(canvas, /.test(read(path)));
-  assert.ok(drawn.length >= 4);
+  const drawn = files.filter((path) => /^experiments\/.*\/(main|preview)\.js$/.test(path) && /\blines\(canvas, /.test(read(path)));
+  assert.ok(drawn.length >= 7);
   for (const path of drawn) {
-    const [glsl, js] = path === "src/hub.js" ? [field, read(path)] : [read(path).match(/lines\(canvas, `([^`]+)`/)[1], read(path).replace(/lines\(canvas, `[^`]+`/, "")];
-    const asked = [...glsl.matchAll(/^uniform \w+ ([^;]+);/gm)].flatMap((m) => m[1].split(", "));
-    const given = [...js.matchAll(/\b(u[A-Z]\w*):/g)].map((m) => m[1]).filter((name) => name !== "uSplit");
+    // The field is written out in the call, or it is a constant of this file or of one it imports.
+    const js = read(path), name = js.match(/\blines\(canvas, (\w+)\)/)?.[1];
+    const from = name && js.match(new RegExp(`import \\{ ${name} \\} from "(\\.[^"]+)"`))?.[1];
+    const glsl = (from ? read(join(dirname(path), from)) : js).match(name ? new RegExp(`const ${name} = \`([^\`]+)\``) : /lines\(canvas, `([^`]+)`/)[1];
+    const asked = [...glsl.matchAll(/^uniform \w+ ([^;]+);/gm)].flatMap((m) => m[1].split(", ")).map((asks) => asks.replace(/\[.*/, ""));
+    const given = [...js.replace(glsl, "").matchAll(/\b(u[A-Z]\w*):/g)].map((m) => m[1]).filter((name) => name !== "uSplit");
     assert.deepEqual(given.sort(), asked.sort(), path);
   }
 });

@@ -4,18 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>A-Lab</title>
-  <meta name="description" content="Small physical experiments you can touch, all drawn with one family of parallel lines.">
+  <meta name="description" content="Four specimens of sound and matter you can touch, and a letter A written in music, which plays as you move across it.">
   <meta name="theme-color" content="#012169">
   <link rel="icon" href="assets/icon.svg">
   <link rel="stylesheet" href="src/style.css">
-  <script type="module" src="src/hub.js"></script>
+  <link rel="stylesheet" href="src/home/style.css">
+  <script type="module" src="src/home/main.js"></script>
 </head>
-<body class="hub">
-  <canvas aria-hidden="true"></canvas>
-  <nav id="names" aria-label="Experiments"><h1>A-Lab</h1></nav>
-  <footer>
-    <p id="about">Small experiments you can touch, drawn with one family of lines.</p>
-    <a id="source" href="#">Source</a>
-  </footer>
+<body>
+  <main>
+    <button id="sheet" type="button" aria-label="The letter A, written in notes. Press it and move across it to play."><canvas aria-hidden="true"></canvas></button>
+    <header>
+      <h1>A-Lab</h1>
+      <div id="panel">
+        <button id="listen" type="button">Listen</button>
+        <p id="about">Four specimens of sound and matter.<br>Press the A and move across it. <a id="source" href="#">Source</a></p>
+        <button id="again" type="button"><b>Sheet <span id="number"></span></b><br>Write another</button>
+      </div>
+    </header>
+    <ol id="specimens"></ol>
+  </main>
 </body>
 </html>

@@ -2,7 +2,6 @@
 // them: a shape is only where the lines bend, and how heavy they are there.
 import { shaderCanvas } from "./shader.js";
 
-const css = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
 const light = (byte) => { const v = byte / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const byte = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
 
@@ -19,8 +18,11 @@ export function shade(faint, ink, weight) {
 export const THIN = 0.13;
 export const FULL = 0.5;
 
-/** The page's line spacing in CSS pixels and its three colours, all set in style.css. */
-export const page = () => ({ pitch: parseFloat(css("--pitch")), ground: css("--ground"), faint: css("--faint"), ink: css("--ink") });
+/** The line spacing in CSS pixels and the three colours, as style.css sets them for the page or for one element. */
+export function page(element = document.body) {
+  const style = getComputedStyle(element), css = (name) => style.getPropertyValue(name).trim();
+  return { pitch: parseFloat(css("--pitch")), ground: css("--ground"), faint: css("--faint"), ink: css("--ink") };
+}
 
 const vertex = `#version 300 es
 in vec2 p;
@@ -72,7 +74,7 @@ export function lines(canvas, field) {
   return {
     /** open: 0 is straight lines, 1 the whole form. The colours are the page's at this moment, so a piece may change them as it goes. */
     draw(values, open, dt) {
-      const { pitch, ground, faint, ink } = page(), uPitch = (2 * pitch) / Math.min(canvas.clientWidth, canvas.clientHeight);
+      const { pitch, ground, faint, ink } = page(canvas), uPitch = (2 * pitch) / Math.min(canvas.clientWidth, canvas.clientHeight);
       view.draw({ uGround: linear(ground), uFaint: linear(faint), uInk: linear(ink), uSplit: 1, uPitch, uOpen: open, ...values }, dt);
     },
   };
