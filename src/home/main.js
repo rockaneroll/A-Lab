@@ -84,13 +84,9 @@ function spell(asked) {
   spelled = key;
 }
 
-let pointed = null; // the piece under the hand
-windows.forEach(({ item }, i) => {
-  const link = item.firstChild;
-  link.addEventListener("pointerenter", (event) => { if (event.pointerType !== "touch") pointed = i; });
-  link.addEventListener("focus", () => { if (link.matches(":focus-visible")) pointed = i; });
-  for (const off of ["pointerleave", "blur"]) link.addEventListener(off, () => { if (pointed === i) pointed = null; });
-});
+const mouse = matchMedia("(hover: hover)");
+/** The piece under the hand, or the one the keyboard has reached. */
+const pointed = () => windows.findIndex(({ item: { firstChild: link } }) => link.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible"));
 
 /** A hand on the letter plays what is under it, in time with the band. */
 function touch(event, press) {
@@ -117,7 +113,7 @@ loop((dt, time) => {
   sing();
   rule();
   // While the band plays, every eighth bar is given to one of the pieces.
-  const bar = heard.step >> 4, asked = pointed ?? (playing && bar % 8 === 7 ? (bar >> 3) % windows.length : null);
+  const bar = heard.step >> 4, hand = pointed(), asked = hand < 0 && playing && bar % 8 === 7 ? (bar >> 3) % windows.length : hand;
   if (notes.grid) {
     spell(asked);
     notes.update(dt, heard, still);
