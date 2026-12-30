@@ -79,8 +79,6 @@ export function stances(text, columns, toss) {
   ];
 }
 
-const pan = (column, columns) => 1.2 * (column / (columns - 1)) - 0.6;
-
 /** Letters for a new round, falling in from above on the sixteenths. */
 export function rain(columns, seed) {
   const toss = dice(seed), height = Array(columns).fill(0);
@@ -97,9 +95,9 @@ export function rain(columns, seed) {
 }
 
 /**
- * One passage, for the eye and the ear alike, starting from the heap the last
- * one left. Letters rise a word at a time on the beat, hold their cell while the
- * filter closes, then drop back, or through the floor if no later passage needs them.
+ * One passage, starting from the heap the last one left. Letters rise a word at a
+ * time on the beat, hold their cell while the filter closes, then drop back, or
+ * through the floor if no later passage needs them.
  */
 export function compose(k, columns, heap, seed) {
   const { source, text } = passages[k];
@@ -109,7 +107,6 @@ export function compose(k, columns, heap, seed) {
   const landing = spread(words.length, 110), ways = stances(text, columns, dice(seed + 50));
   let read = 0;
 
-  const drops = [];
   words.forEach((word, i) => {
     const lands = step(16 + landing[i]);
     word.letters.forEach((char, j) => {
@@ -123,7 +120,6 @@ export function compose(k, columns, heap, seed) {
       read++;
       letter.leaves = step(320 + Math.floor(toss() * 44));
     });
-    drops.push({ at: lands, char: word.letters[0], size: word.letters.length, pan: pan(word.column, columns) });
   });
 
   // Letters left behind settle first, then the others come down on top of them.
@@ -132,15 +128,14 @@ export function compose(k, columns, heap, seed) {
     letter.rest = { column: letter.heap.column, layer: top[letter.heap.column]++ };
     stays[letter.char]--;
   }
-  const clicks = new Map();
   for (const letter of letters.filter((l) => l.cell).sort((a, b) => a.leaves - b.leaves)) {
     const { column } = letter.cell;
     if (stays[letter.char] > 0) {
       stays[letter.char]--;
       letter.rest = { column, layer: top[column]++ };
-    } else clicks.set((letter.leaves + FALL).toFixed(3), { at: letter.leaves + FALL, pan: pan(column, columns) });
+    }
   }
-  return { k, source, text, rows, letters, drops, clicks: [...clicks.values()] };
+  return { k, source, text, rows, letters };
 }
 
 /** A whole round: twelve passages, each starting from the heap before it, and the rain that follows. */

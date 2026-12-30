@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mixes } from "../experiments/waveless/mixes.js";
+import { soften } from "../experiments/waveless/effects.js";
 import { depth } from "../experiments/waveless/relief.js";
 import { LOOSE, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, heard, lights, place, plays, round, step, wet } from "../experiments/waveless/score.js";
 import { passages, supply } from "../experiments/waveless/text.js";
 import { track } from "../experiments/waveless/track.js";
+import { pluck } from "../experiments/waveless/voices.js";
 
 const total = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 const view = { column: (c) => c * 10, row: (r) => r * 12, layer: (l) => 900 - l * 4, sky: -10, floor: 1000 };
@@ -45,9 +47,11 @@ test("letters move along the grid, never across it at an angle", () => {
 
 test("every landing and every fall is on a sixteenth, and done before the next passage", () => {
   const onGrid = (t) => [0, 1].some((odd) => Math.abs(t - step(2 * Math.round((t / SIXTEENTH - odd) / 2) + odd)) < 1e-6);
-  for (const { letters, drops, clicks } of round(20, 0).phrases) {
-    for (const { at } of [...drops, ...clicks]) assert.ok(onGrid(at) && at < PHRASE - 0.5, `${at}`);
+  for (const { letters } of round(20, 0).phrases) {
     for (const letter of letters.filter((l) => l.cell)) {
+      const landed = letter.leaves + 14 * SIXTEENTH;
+      for (const at of [letter.lands, landed]) assert.ok(onGrid(at) && at < PHRASE - 0.5, `${at}`);
+      assert.ok(Math.abs(place(letter, landed, view).y - (letter.rest ? view.layer(letter.rest.layer) : view.floor)) < 1e-6, `${letter.char} has landed`);
       assert.ok(letter.lands < STRIKE);
       assert.ok(wet(letter, STRIKE - 0.01) <= 0.4 && wet(letter, STRIKE + 0.1) > 0.98 && wet(letter, LOOSE) < 0.15);
     }
@@ -65,7 +69,7 @@ test("letters answer only players that are in", () => {
 const rate = 16000, size = Math.round(SIXTEENTH * rate);
 /** Renders `seconds` of music and returns the loudness of every beat, checking each sample on the way. */
 function listen(flavour, seconds) {
-  const scores = [], play = track(rate, (n) => (scores[n] ??= round(20, n))), beats = [];
+  const play = track(rate), beats = [];
   let last = [0, 0], seam = 0, inside = 0;
   for (let n = 0; n < seconds / SIXTEENTH; n++) {
     const out = play(flavour);
@@ -94,9 +98,28 @@ test("every mix plays without clipping", () => {
   for (const flavour in mixes) assert.ok(Math.min(...listen(flavour, RAIN / 6)) > 0.02, flavour);
 });
 
+test("the last stage leaves the music as it is, and only rounds off the hardest strokes", () => {
+  for (const v of [-0.7, -0.2, 0, 0.5, 0.7]) assert.equal(soften(v, 0.7, 0.9), v);
+  for (let v = 0.7, was = 0.69; v < 6; v += 0.05) { // up all the way, and never through the ceiling
+    const now = soften(v, 0.7, 0.9);
+    assert.ok(now >= was && now <= 0.9 && soften(-v, 0.7, 0.9) === -now, `${v}`);
+    was = now;
+  }
+  for (const mix in mixes) {
+    const play = track(rate);
+    let bent = 0;
+    for (let n = 0; n < 384; n++) for (const side of play(mix)) for (const v of side) if (Math.abs(v) > 0.7) bent++;
+    assert.ok(bent / (384 * 2 * size) < 0.01, `${mix}: ${bent}`);
+  }
+});
+
+test("a note played by hand rings out before it ends", () => {
+  for (const tone of [0, 12, 31]) for (const side of pluck(rate, tone)) assert.ok(Math.max(...side.slice(-rate / 200).map(Math.abs)) < 0.001);
+});
+
 /** Eleven seconds of a mix as the player renders it: how hard every 20 ms sets in, and how loud each third of an octave is, in dB. */
 function portrait(mix, rate = 48000, step = 1035) {
-  const scores = [], play = track(rate, (n) => (scores[n] ??= round(20, n))), mono = [];
+  const play = track(rate), mono = [];
   for (let n = 0; n < 256; n++) {
     const [left, right] = play(mix);
     if (n >= 128) left.forEach((v, i) => mono.push(v + right[i]));
@@ -139,7 +162,7 @@ test("every button is another band: other drums, another bass, another sound and
 });
 
 test("a button can be pressed at any moment: the band goes back to that sixteenth and plays on in the new mix", () => {
-  const scores = [], rounds = (n) => (scores[n] ??= round(20, n)), pressed = track(rate, rounds), other = track(rate, rounds);
+  const pressed = track(rate), other = track(rate);
   for (let n = 0; n < 150; n++) { pressed("deep"); other("deep"); }
   const saved = pressed.save(), missed = Array.from({ length: 4 }, () => pressed("deep")[0]);
   pressed.load(saved);

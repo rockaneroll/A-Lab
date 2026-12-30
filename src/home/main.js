@@ -1,6 +1,5 @@
 // The home page: a letter written in notes, the band that reads it, and a window on every piece.
 import { player } from "../../experiments/waveless/player.js";
-import { round } from "../../experiments/waveless/score.js";
 import { door } from "../door.js";
 import { calm, loop } from "../loop.js";
 import { experiments, site } from "../site.js";
@@ -24,7 +23,7 @@ const windows = await Promise.all(experiments.map(async ({ slug, title, line }, 
 }));
 await document.fonts.load("800 40px Archivo").catch(() => {}); // the words are cut out of it
 
-const rounds = [], music = player((n) => (rounds[n] ??= round(20, n))), hear = ear(music);
+const music = player(), hear = ear(music);
 const draw = ink(sheet.querySelector("canvas"));
 let gene, notes, ruled, spelled;
 
@@ -88,29 +87,19 @@ const mouse = matchMedia("(hover: hover)");
 /** The piece under the hand, or the one the keyboard has reached. */
 const pointed = () => windows.findIndex(({ item: { firstChild: link } }) => link.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible"));
 
-/** A hand on the letter plays what is under it, in time with the band. */
+/** A hand pressed on the letter plays what is under it, in time with the band. Passing over it only lights it. */
 function touch(event, press) {
   const { left, top } = sheet.getBoundingClientRect(), note = calm() ? null : notes.touch(event.clientX - left, event.clientY - top, press);
-  if (note !== null && (press || music.playing)) music.pluck(note);
+  if (note !== null && event.buttons) music.pluck(note);
 }
 sheet.addEventListener("pointerdown", (event) => { if (!music.playing) play(); touch(event, true); });
 sheet.addEventListener("pointermove", (event) => touch(event, false));
-
-/** Reads the page aloud: each sixteenth is handed over just before it is due. */
-let read = -1;
-function sing() {
-  if (!music.playing) return;
-  const n = music.next(), note = n > read && !calm() ? notes.read(n) : null;
-  read = n;
-  if (note !== null) music.pluck(note, n, 0.07, 1);
-}
 
 fresh();
 let told = 0;
 loop((dt, time) => {
   const heard = hear(), still = calm(), open = door(dt), playing = music.playing;
   if (listen.classList.toggle("on", playing) !== (listen.textContent === "Stop")) listen.textContent = playing ? "Stop" : "Listen";
-  sing();
   rule();
   // While the band plays, every eighth bar is given to one of the pieces.
   const bar = heard.step >> 4, hand = pointed(), asked = hand < 0 && playing && bar % 8 === 7 ? (bar >> 3) % windows.length : hand;

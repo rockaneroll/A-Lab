@@ -2,7 +2,7 @@
 
 **Small physical experiments you can touch, drawn live in the browser.**
 
-The home page is a score, and the score is a letter. While the music plays, a drum throws whole staves aside, a clap writes them another way, the bass lifts the melody, and a playhead sings every note it passes. In silence all of them go home and the A stands still. Point at a piece and the notes spell that piece instead.
+The home page is a score, and the score is a letter. While the music plays, a drum throws whole staves aside, a clap writes them another way, the bass lifts the melody, and a playhead runs along the staves. Press the A and move across it to play its notes. In silence all of them go home and the A stands still. Point at a piece and the notes spell that piece instead.
 
 Each piece is one sheet of parallel lines. Nothing is drawn on top of it: a form is only where the lines bend, and how heavy they are there. Every piece opens from the same straight lines and closes back into them.
 
