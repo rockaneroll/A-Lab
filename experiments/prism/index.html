@@ -4,20 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Prism · A-Lab</title>
-  <meta name="description" content="One sheet of light, three pieces of glass.">
+  <meta name="description" content="One sheet of light, folded by glass.">
   <meta name="theme-color" content="#012169">
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="../../src/style.css">
-  <style>.handle { transition: opacity 0.4s; } .leaving .handle { opacity: 0; }</style>
+  <link rel="stylesheet" href="../../src/panel.css">
   <script type="module" src="main.js"></script>
 </head>
 <body>
-  <canvas role="img" aria-label="One sheet of light, three pieces of glass. Left and right arrows aim the light."></canvas>
-  <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a><h1>Prism</h1></nav>
-  <div id="table"></div>
-  <footer>
-    <div class="controls"><button id="reset" type="button">Reset</button></div>
-    <p>Drag the glass to move it and its dot to turn it. Drag anywhere else to aim the light.</p>
-  </footer>
+  <main>
+    <header>
+      <nav id="names" aria-label="Experiments"><a href="../../index.html">A-Lab</a></nav>
+      <h1>Prism</h1>
+      <p>One sheet of light, folded by glass.</p>
+    </header>
+    <div class="window"><canvas role="img" aria-label="One sheet of light, folded by glass."></canvas><div id="table"></div></div>
+    <div id="panel">
+      <section class="read"><output></output><p id="from"></p></section>
+      <section><label for="angle">Angle of the light, 60° either way</label><div class="staff"><canvas aria-hidden="true"></canvas><input id="angle" type="range" min="-60" max="60" step="0.5" value="0"></div></section>
+      <section><p>Light that lands, from left to right</p><div class="staff"><canvas aria-hidden="true"></canvas></div></section>
+      <section>
+        <p>Drag the glass to move it and its dot to turn it. Drag anywhere else to aim the light.</p>
+        <div class="controls">
+          <button id="reset" type="button">Reset</button>
+          <button id="listen" class="aside" type="button">Listen</button>
+        </div>
+      </section>
+    </div>
+  </main>
 </body>
 </html>

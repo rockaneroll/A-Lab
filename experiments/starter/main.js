@@ -3,11 +3,11 @@ import { door } from "../../src/door.js";
 import { lines } from "../../src/lines.js";
 import { loop } from "../../src/loop.js";
 
-const canvas = document.querySelector("canvas");
+const canvas = document.querySelector("canvas"), readout = document.querySelector("output");
 const hand = { x: 0, y: 0 }, goal = { x: 0, y: 0 };
 canvas.addEventListener("pointermove", (e) => {
-  const short = Math.min(innerWidth, innerHeight);
-  Object.assign(goal, { x: (2 * e.clientX - innerWidth) / short, y: (innerHeight - 2 * e.clientY) / short });
+  const { clientWidth: width, clientHeight: height } = canvas, short = Math.min(width, height);
+  Object.assign(goal, { x: (2 * e.offsetX - width) / short, y: (height - 2 * e.offsetY) / short });
 });
 
 // Replace field() with your own form. It answers, for every point p (-1 to 1
@@ -25,5 +25,7 @@ if (view) loop((dt) => {
   const ease = 1 - Math.exp(-dt * 6);
   hand.x += (goal.x - hand.x) * ease;
   hand.y += (goal.y - hand.y) * ease;
-  view.draw({ uHand: [hand.x, hand.y] }, door(dt), dt);
+  const open = door(dt);
+  view.draw({ uHand: [hand.x, hand.y] }, open, dt);
+  readout.textContent = `${Math.round(52 * open)}%`; // what the piece measures, of the height of the window
 });

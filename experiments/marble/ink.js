@@ -67,3 +67,22 @@ export function toSvg(sheet, width, height, water) {
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${water}"/>${paths.join("")}</svg>`;
 }
+
+/**
+ * Adds to `sums` how much of each upright part of a sheet of width by height a filled outline covers,
+ * times its weight. The parts are equal and run from left to right; 1 is all of a part.
+ */
+export function cover(points, sums, width, height, weight = 1) {
+  const parts = sums.length, part = width / parts, last = points.length - 2, found = new Float64Array(parts);
+  const inside = (y) => Math.min(height, Math.max(0, y)), which = (x) => Math.min(parts - 1, Math.max(0, Math.floor(x / part)));
+  // The area under every edge, cut where the edge crosses into the next part. The way back takes away what lies below.
+  for (let i = 0, ax = points[last], ay = points[last + 1]; i <= last; i += 2) {
+    const bx = points[i], by = points[i + 1], left = Math.min(ax, bx), right = Math.max(ax, bx);
+    if (left < right) for (let k = which(left); k <= which(right); k++) {
+      const from = Math.max(left, k * part), to = Math.min(right, (k + 1) * part), y = (x) => inside(ay + ((by - ay) * (x - ax)) / (bx - ax));
+      if (from < to) found[k] += (Math.sign(bx - ax) * (to - from) * (y(from) + y(to))) / 2;
+    }
+    [ax, ay] = [bx, by];
+  }
+  found.forEach((area, k) => { sums[k] += (weight * Math.abs(area)) / (part * height); });
+}

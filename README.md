@@ -6,14 +6,16 @@ The home page is a score, and the score is a letter. While the music plays, a dr
 
 Each piece is one sheet of parallel lines. Nothing is drawn on top of it: a form is only where the lines bend, and how heavy they are there. Every piece opens from the same straight lines and closes back into them.
 
+Beside it stands its instrument panel. What the piece is set to, and what it measures, is written in notes on staves, like the home page.
+
 ### [alab.anthonyai.online](https://alab.anthonyai.online/)
 
 |  | What bends the lines | What you can do |
 | :-- | :-- | :-- |
-| **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away. |
-| **[Marble](https://alab.anthonyai.online/experiments/marble/index.html)** | Water. The lines float on it like ink. | Drop, comb, draw, save the sheet as SVG. |
-| **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. | Move the glass, turn it, aim the light. |
-| **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius over breaks and bass. Every letter is lent, played and given back. | Tap or type a letter, drag to filter. Space pauses, F fills the screen. |
+| **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away, listen to the plate. |
+| **[Marble](https://alab.anthonyai.online/experiments/marble/index.html)** | Water. The lines float on it like ink, and every kick pulls the comb. | Drop, comb, draw, save the sheet as SVG. |
+| **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. Every snare knocks the light aside. | Move the glass, turn it, aim the light. |
+| **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius over breaks and bass. Every letter is lent, played and given back. | Pick one of three bands, tap or type a letter, drag to filter. Space pauses, F fills the screen. |
 
 ## Bend them yourself
 
@@ -30,7 +32,7 @@ vec2 field(vec2 p) {
 
 That is [`experiments/starter`](experiments/starter/main.js), a dome that follows your hand. To add a piece:
 
-1. Copy `experiments/starter` to `experiments/your-piece`, then write its name and one sentence in `index.html`.
+1. Copy `experiments/starter` to `experiments/your-piece`, then write its name, one sentence and the rows of its panel in `index.html`.
 2. Write your own `field()` in `main.js`. Colour, sharpness, resizing and the opening are done for you.
 3. Do the same in `preview.js`, the small window on the home page, which runs by itself.
 4. Add a line to `src/site.js`. Every page now lists it.
@@ -41,7 +43,7 @@ To let the notes spell it as well, give the preview a `shape()`: for any point o
 
 1. Press **Use this template** on GitHub.
 2. Edit `src/site.js`, and replace the name A-Lab in the HTML pages.
-3. Choose the colours and one distance at the top of `src/style.css`. Everything follows them.
+3. Choose the four blues and the few distances at the top of `src/style.css`. Everything follows them.
 4. Rewrite `letter()` in `src/home/figures.js` if your lab does not start with an A, and set how far one visit may differ from the next in `src/home/gene.js`.
 5. Delete `CNAME`, or put your own domain in it.
 6. In **Settings > Pages**, deploy from the `main` branch, folder `/`.
@@ -55,7 +57,10 @@ src/home/           the letter, its notes, and the hand that draws them
 src/lines.js        the lines: one shader, one field() per piece
 src/door.js         straight lines in, straight lines out
 src/names.js        the list of names on every piece
-src/style.css       the colours and one distance
+src/style.css       the colours, the distances and the type
+src/panel.css       the page of a piece: title, window, instrument panel
+src/staff.js        notes on the staves of a panel
+src/listen.js       what starts and stops the music on a piece
 experiments/*/      one folder per piece: its page, its preview, its physics
 test/               the letter, the physics, the music and the links
 ```
@@ -65,7 +70,7 @@ python3 -m http.server 8000    # any static server will do
 npm run check                  # Node 22 or newer, nothing to install
 ```
 
-The music comes from `experiments/waveless`, synthesised as you listen. It starts with the page where the browser allows that, and with your first press where it does not. Stop, or Space, keeps it off.
+The music comes from `experiments/waveless`, synthesised as you listen. Home, Marble, Prism and Waveless play it; Chladni has only the tone of its plate. It starts with the page where the browser allows that, and with your first press where it does not. Stop, or Space, keeps it off until you leave the page.
 
 Home, Chladni and Waveless need WebGL2, and say so without it. Marble and Prism use 2D canvas. With reduced motion switched on, pages open at once, the letter keeps its place, and the forms stand still until you touch them.
 

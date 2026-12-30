@@ -1,12 +1,17 @@
-// The list of names on every page but the home page: A-Lab, then every piece. The open one is the heading.
+// The list at the top of every piece: the lab, then all pieces with their numbers. The open one is marked, and its number heads the rows of the panel.
 import { experiments } from "./site.js";
 
-const list = document.querySelector("#names"), open = list.querySelector("h1");
-let ahead = true;
-for (const { slug, title } of experiments) {
-  if (title === open.textContent) { ahead = false; continue; }
-  const link = document.createElement("a");
+const open = document.querySelector("h1").textContent, list = document.createElement("ol");
+experiments.forEach(({ slug, title }, i) => {
+  const link = document.createElement("a"), number = document.createElement("span"), name = document.createElement("span");
   link.href = `../../experiments/${slug}/index.html`;
-  link.textContent = title;
-  if (ahead) open.before(link); else list.append(link);
-}
+  [number.className, name.className] = ["number", "name"];
+  [number.textContent, name.textContent] = [i + 1, title];
+  link.append(number, name);
+  if (title === open) link.setAttribute("aria-current", "page");
+  list.append(document.createElement("li"));
+  list.lastChild.append(link);
+});
+document.querySelector("#names").append(list);
+const at = experiments.findIndex(({ title }) => title === open);
+document.querySelector("main").style.setProperty("--number", (at < 0 ? experiments.length : at) + 1);

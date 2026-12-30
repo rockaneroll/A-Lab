@@ -1,15 +1,20 @@
 import "../../src/names.js";
 import { door } from "../../src/door.js";
 import { lines, page } from "../../src/lines.js";
+import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
+import { staff } from "../../src/staff.js";
+import { STEPS, bar } from "./bar.js";
 import { BARE, BOX, GAP, SOLID, TICK, jitter } from "./jitter.js";
 import { player } from "./player.js";
 import { REACH, TALLER, WIDE, stamps } from "./relief.js";
-import { LOOSE, PHRASE, RAIN, ROUND, STRIKE, dice, lights, round, wet, wrap } from "./score.js";
+import { BAR, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, count, dice, lights, round, wet, wrap } from "./score.js";
 import { passages, supply } from "./text.js";
 
-const canvas = document.querySelector("canvas");
-const about = document.querySelector("#about");
+const [canvas, drums, tones] = document.querySelectorAll("canvas");
+const [readout, place] = ["output", "#bar"].map((name) => document.querySelector(name));
+const frame = canvas.parentElement; // it keeps its size where the canvas cannot be drawn
+let width = frame.clientWidth, height = frame.clientHeight;
 // The letters are laid on a page nobody sees; the lines read it and bend.
 const sheet = document.createElement("canvas");
 const context = sheet.getContext("2d", { alpha: false });
@@ -21,19 +26,20 @@ const music = player(), shake = jitter(dice(1));
 
 const STACK = 0.42, LINE = 1.16; // cells from layer to layer in the heap, and at least from row to row on the page
 
-/** Picks the column count that lets the letters be largest, then stretches every passage to fill the page. */
+/** Picks the column count that lets the letters be largest, then stretches every passage to fill the window. */
 function layout() {
-  sheet.width = innerWidth;
-  sheet.height = innerHeight;
+  [width, height] = [frame.clientWidth, frame.clientHeight];
+  sheet.width = width;
+  sheet.height = height;
 
-  const top = document.querySelector("#names h1").offsetHeight * 2 + 16, bottom = innerHeight - document.querySelector("footer").offsetHeight - 4;
+  const top = 12, bottom = height - 12;
   const kept = passages.map((_, k) => Object.values(supply(k + 1)).reduce((a, b) => a + b, 0));
   const heap = (k, c) => (k < passages.length - 1 ? (kept[k] / c + 2) * STACK + 1 : 0.4);
   let rows;
   cell = 0;
   for (let c = 14; c <= 30; c++) {
     const each = passages.map(({ text }) => wrap(text, c).rows);
-    const size = Math.min((innerWidth - 40) / c, (bottom - top) / Math.max(...each.map((n, k) => n * LINE + heap(k, c))));
+    const size = Math.min((width - 40) / c, (bottom - top) / Math.max(...each.map((n, k) => n * LINE + heap(k, c))));
     if (size >= cell) [cell, columns, rows] = [size, c, each];
   }
   const left = 20 + cell / 2;
@@ -45,7 +51,7 @@ function layout() {
       column: (c) => left + c * cell,
       layer: (l) => bottom - cell * (0.5 + l * STACK),
       sky: -cell,
-      floor: innerHeight + cell,
+      floor: height + cell,
       still: calm(),
     };
   });
@@ -85,7 +91,7 @@ function trade(on) {
   const { style } = document.documentElement;
   for (const name of ["--ground", "--faint"]) style.removeProperty(name);
   if (!on) return;
-  const { ground, faint } = page();
+  const { ground, faint } = page(canvas);
   style.setProperty("--ground", faint);
   style.setProperty("--faint", ground);
 }
@@ -102,7 +108,7 @@ const around = { [BOX]: 255, [BARE]: 85, [GAP]: 210, [SOLID]: 170 };
  * pass, those to its right thin away.
  */
 function lay() {
-  const { now, k, into, phrase, letters, view } = moment(), { pitch } = page();
+  const { now, k, into, phrase, letters, view } = moment(), { pitch } = page(canvas);
   // In the heap letters lie flat; on the page they stand tall.
   const low = Math.round(0.8 * STACK * cell);
   const put = ({ char, x, y, up, style, box, bar }, ink, scale) => {
@@ -125,7 +131,7 @@ function lay() {
   };
   context.globalCompositeOperation = "source-over";
   context.fillStyle = "#000";
-  context.fillRect(0, 0, innerWidth, innerHeight);
+  context.fillRect(0, 0, width, height);
   context.globalCompositeOperation = "lighten";
 
   for (const letter of letters) {
@@ -138,46 +144,53 @@ function lay() {
     put(at, Math.min(1, Math.max(0.2 + (0.2 + 0.6 * Math.max(wetness, glow)) * pass, peak)), 1 + 0.12 * Math.max(glow, peak));
   }
 
-  const seen = phrase && into >= STRIKE ? Math.max(0, wet({ cell: true, lands: STRIKE, leaves: LOOSE - 1, dries: 0.6 }, into)) : 0;
-  const words = !music.playing ? welcome : seen > 0.1 ? `Marcus Aurelius, ${phrase.source}` : "";
-  if (about.textContent !== words) about.textContent = words;
   // Every passage that lands turns the letters over: raised, sunk, raised.
   return (k + (phrase && into >= STRIKE ? 1 : 0)) % 2 ? -1 : 1;
 }
-const welcome = about.textContent;
 
-function play(on, mix) {
-  if (!music.now()) flat = 1; // the first kick knocks the poster flat
-  music.play(on, mix);
-  buttons.forEach((b) => b.setAttribute("aria-pressed", on && b.dataset.mix === music.mix));
+const write = [staff(drums, STEPS), staff(tones, STEPS)], put = (element, words) => { if (element.textContent !== words) element.textContent = words; };
+
+/** Writes the panel: the passage, the bar of it, and what the band plays in that bar. */
+function engrave() {
+  const { t, into, phrase } = moment(), { playing } = music, n = count(t), first = n - (n % STEPS);
+  put(readout, phrase?.source ?? "Da capo");
+  put(place, playing ? `${phrase ? "Meditations" : "Back to book I"}, bar ${1 + Math.floor(into / BAR + 1e-6)} of ${phrase ? PHRASE / BAR : (ROUND - RAIN) / BAR}` : "Meditations");
+  const mix = playing ? music.heard() : music.mix, at = playing && !calm() ? t / SIXTEENTH - first : null, { drums, tones } = bar(n, mix, at);
+  write[0](drums, at);
+  write[1](tones, at);
+  for (const b of buttons) if ((b.ariaPressed === "true") !== (playing && b.dataset.mix === music.mix)) b.ariaPressed = String(b.ariaPressed !== "true");
+  show();
 }
-buttons.forEach((b) => b.addEventListener("click", () => play(b.getAttribute("aria-pressed") !== "true", b.dataset.mix)));
+
+let flat = 0;
+const { play, stop, show } = listen(music, () => { if (!music.now()) flat = 1; }); // the first kick knocks the poster flat
+buttons.forEach((b) => b.addEventListener("click", () => (b.ariaPressed === "true" ? stop() : play(b.dataset.mix))));
 
 // Tap a letter to call it; drag to slide the filter, higher up for more bite. Arrow keys slide it too.
 const hand = { down: false, held: false, x: 0, bite: 0, grip: 0 };
 function grab(x, y) {
-  Object.assign(hand, { held: true, x, bite: Math.min(1, Math.max(0, 1 - y / innerHeight)) });
-  music.filter(x / innerWidth, hand.bite);
+  Object.assign(hand, { held: true, x, bite: Math.min(1, Math.max(0, 1 - y / height)) });
+  music.filter(x / width, hand.bite);
 }
 function release() {
   if (hand.held) music.filter(1, 0);
   Object.assign(hand, { down: false, held: false });
 }
 
-canvas.addEventListener("click", () => { if (!music.playing) play(true); });
+canvas.addEventListener("click", () => { if (!music.playing) play(); });
 
 canvas.addEventListener("pointerdown", (event) => {
   if (!music.playing || event.button) return;
   canvas.setPointerCapture(event.pointerId);
-  hand.down = { x: event.clientX, y: event.clientY };
+  hand.down = { x: event.offsetX, y: event.offsetY };
   const { letters, into, view } = moment();
   const near = letters.map((letter) => {
     const { x, y, up } = shake.look(letter, into, view);
-    return { char: letter.char, far: Math.hypot(x - event.clientX, ((y - event.clientY) * cell) / (cell + (view.tall - cell) * up)) };
+    return { char: letter.char, far: Math.hypot(x - event.offsetX, ((y - event.offsetY) * cell) / (cell + (view.tall - cell) * up)) };
   }).sort((a, b) => a.far - b.far)[0];
   if (near.far < cell) music.call(near.char);
 });
-canvas.addEventListener("pointermove", ({ clientX: x, clientY: y }) => {
+canvas.addEventListener("pointermove", ({ offsetX: x, offsetY: y }) => {
   if (hand.down && (hand.held || Math.hypot(x - hand.down.x, y - hand.down.y) > 8)) grab(x, y);
 });
 for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, release);
@@ -185,17 +198,15 @@ for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type,
 addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const slide = { ArrowLeft: -0.03, ArrowRight: 0.03 }[event.key];
-  if (slide && music.playing) grab(Math.min(innerWidth, Math.max(0, (hand.x || innerWidth / 2) + slide * innerWidth)), innerHeight / 2);
+  if (slide && music.playing) grab(Math.min(width, Math.max(0, (hand.x || width / 2) + slide * width)), height / 2);
   if (event.repeat) return;
-  if (event.key === " " && !event.target.closest("button, a")) event.preventDefault(), play(!music.playing);
-  else if (event.key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  if (event.key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   else if (/^[a-z]$/i.test(event.key) && music.playing) music.call(event.key.toUpperCase());
 });
 addEventListener("keyup", (event) => { if (event.key.startsWith("Arrow")) release(); });
-addEventListener("resize", layout);
-
 await document.fonts.load(face("normal", 20)).catch(() => {});
 layout();
+new ResizeObserver(layout).observe(frame);
 const lined = lines(canvas, `
 uniform sampler2D uSheet;
 uniform float uTime, uSide, uReach, uKick;
@@ -207,13 +218,15 @@ vec2 field(vec2 p) {
   float ground = kind < 1.0 ? -kind : kind < 2.0 ? mix(-1.0, 0.5, kind - 1.0) : mix(0.5, 1.2, kind - 2.0);
   return vec2(sea - 1.7 * uSide * max(deep, 0.0), mix(ground, weight, smoothstep(0.0, 0.1 * uReach, deep)));
 }`);
-let reading, flat = 0;
-if (lined) loop((dt, time) => {
+let reading;
+play();
+loop((dt, time) => {
   hand.grip += ((hand.held ? 1 : 0) - hand.grip) * (1 - Math.exp(-dt / 0.08));
   follow();
   const side = lay(), open = door(dt);
   flat *= Math.exp(-dt / 0.2);
-  lined.draw({ uSheet: sheet, uTime: calm() ? 3 : time, uSide: side, uReach: (2 * REACH * cell) / Math.min(innerWidth, innerHeight), uKick: kick, uSplit: open }, open * (1 - flat), dt);
+  lined?.draw({ uSheet: sheet, uTime: calm() ? 3 : time, uSide: side, uReach: (2 * REACH * cell) / Math.min(width, height), uKick: kick, uSplit: open }, open * (1 - flat), dt);
+  engrave();
   const { phrase } = moment();
   if (music.playing && phrase && phrase !== reading) canvas.ariaLabel = `${(reading = phrase).text} (Meditations, ${phrase.source})`;
 });
