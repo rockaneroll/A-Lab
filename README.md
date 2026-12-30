@@ -11,7 +11,7 @@ Everything above is one sheet of parallel lines. Nothing is drawn on top of it: 
 | **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away. |
 | **[Marble](https://alab.anthonyai.online/experiments/marble/index.html)** | Water. The lines float on it like ink. | Drop, comb, draw, save the sheet as SVG. |
 | **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. | Move the glass, turn it, aim the light. |
-| **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius on a house beat. Every letter is lent, played and given back. | Tap or type a letter, drag to filter. Space pauses, F fills the screen. |
+| **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius over breaks and bass. Every letter is lent, played and given back. | Tap or type a letter, drag to filter. Space pauses, F fills the screen. |
 
 ## Bend them yourself
 

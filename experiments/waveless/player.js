@@ -1,12 +1,16 @@
-import { tune } from "./score.js";
+import { ROUND, SIXTEENTH, heard, tune } from "./score.js";
 import { track } from "./track.js";
 import { pluck } from "./voices.js";
 
 const RATE = 48000; // a sixteenth is then a whole number of samples
+const GRAINS = 4; // loudness readings to a sixteenth
+const QUIET = { kick: 0, clap: 0, hat: 0, bass: 0, line: 0, loud: 0 };
 
 /** Streams the band into the speakers. `rounds` is the score, as track() takes it. */
 export function player(rounds) {
-  let audio, band, gate, level, origin = 0, queued = 0;
+  let audio, band, gate, level, origin = 0;
+  let queue = []; // the sixteenths handed to the speakers and not yet heard to the end
+  let next = 0; // the first sixteenth not handed over yet
   const notes = {};
   const tuneUp = () => (band ??= track(RATE, rounds));
   setTimeout(tuneUp, 50); // after the first frame, so the page shows at once
@@ -26,36 +30,73 @@ export function player(rounds) {
     const source = new AudioBufferSourceNode(audio, { buffer });
     source.connect(new GainNode(audio, { gain })).connect(gate);
     source.start(at);
+    return source;
   }
+
+  const start = (n) => origin + n * SIXTEENTH;
 
   /** Keeps a little music ready: enough for one slow frame, or for the sleepy timers of a hidden tab. */
   function feed() {
     if (!self.playing) return;
-    if (origin + queued / 8 < audio.currentTime) origin = Math.ceil((audio.currentTime + 0.1) * RATE) / RATE - queued / 8;
-    while (origin + queued / 8 < audio.currentTime + (document.hidden ? 2.5 : 0.35)) sound(tuneUp()(self.mix), origin + queued++ / 8);
+    if (start(next) < audio.currentTime) origin = Math.ceil((audio.currentTime + 0.1) * RATE) / RATE - next * SIXTEENTH;
+    while (start(next) < audio.currentTime + (document.hidden ? 2.5 : 0.35)) {
+      const saved = tuneUp().save(), sides = band(self.mix);
+      queue.push({ n: next, mix: self.mix, saved, loud: loudness(sides), source: sound(sides, start(next)) });
+      next++;
+    }
+    const now = self.now();
+    queue = queue.filter(({ n }) => (n + 2) * SIXTEENTH > now);
   }
   setInterval(feed, 60);
   document.addEventListener("visibilitychange", feed);
 
+  /** Takes back every sixteenth that has not begun, so that a button is heard from the very next one. */
+  function rewind() {
+    const at = queue.findIndex(({ n }) => start(n) > audio.currentTime + 0.01);
+    if (at < 0) return;
+    for (const { source } of queue.slice(at)) source.disconnect();
+    band.load(queue[at].saved);
+    next = queue[at].n;
+    queue.length = at;
+  }
+
+  /** The sixteenth in the listener's ears. */
+  const present = () => { const n = Math.floor(self.now() / SIXTEENTH); return queue.find((q) => q.n === n); };
+
   const self = {
-    mix: "acid",
+    mix: "deep",
     playing: false,
     /** When each letter was last called by hand, in seconds of music. */
     called: {},
     /** Seconds of music heard so far. */
     now: () => (audio ? Math.max(0, audio.currentTime - origin - (audio.outputLatency || 0)) : 0),
+    /** The mix being heard, which follows the button within one sixteenth. */
+    heard: () => present()?.mix ?? self.mix,
+    /**
+     * What is being heard, for a picture to follow, every value from 0 to 1. `kick`, `clap`, `hat`, `bass` and
+     * `line` jump as high as that player strikes and fall back to 0 as it rings out; `line` is whatever sings on
+     * top, the acid line, the chords or the solo. `loud` is how loud the whole band is. All are 0 while nothing plays.
+     */
+    levels() {
+      if (!self.playing) return QUIET;
+      const now = self.now(), loud = present()?.loud[Math.floor(((now / SIXTEENTH) % 1) * GRAINS)] ?? 0;
+      return { ...heard(now % ROUND, self.heard()), loud };
+    },
     play(on, mix = self.mix) {
+      const turned = mix !== self.mix;
       Object.assign(self, { playing: on, mix });
       if (!audio) open();
-      if (on) audio.resume().then(feed);
-      else audio.suspend();
+      if (!on) return void audio.suspend();
+      if (turned) rewind();
+      audio.resume().then(feed);
+      if (turned) feed();
     },
     /** Plays a letter's own note on the next sixteenth, with three echoes. */
     call(char) {
-      const at = Math.ceil((audio.currentTime - origin) * 8) / 8;
+      const n = Math.ceil((audio.currentTime - origin) / SIXTEENTH);
       const note = (notes[char] ??= pluck(RATE, tune(char)));
-      for (let i = 0; i < 4; i++) sound(note, origin + at + i * 0.375, 0.28 * 0.42 ** i);
-      self.called[char] = at;
+      for (let i = 0; i < 4; i++) sound(note, start(n + i * 3), 0.28 * 0.42 ** i);
+      self.called[char] = n * SIXTEENTH;
     },
     /** Slides a low-pass filter over everything. `cut` runs from the lowest note to the highest, `bite` is its peak; both 0 to 1. */
     filter(cut, bite) {
@@ -65,4 +106,14 @@ export function player(rounds) {
     },
   };
   return self;
+}
+
+/** How loud each quarter of a sixteenth is, 0 to 1. */
+function loudness([left, right]) {
+  const size = left.length / GRAINS;
+  return Array.from({ length: GRAINS }, (_, k) => {
+    let sum = 0;
+    for (let i = k * size; i < (k + 1) * size; i++) sum += left[i] ** 2 + right[i] ** 2;
+    return Math.min(1, Math.sqrt(sum / size / 2) * 2);
+  });
 }

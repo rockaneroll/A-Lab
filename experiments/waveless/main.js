@@ -3,10 +3,9 @@ import { door } from "../../src/door.js";
 import { lines } from "../../src/lines.js";
 import { calm, loop } from "../../src/loop.js";
 import { player } from "./player.js";
-import { PHRASE, RAIN, ROUND, STRIKE, lights, place, round, wet, wrap } from "./score.js";
+import { LOOSE, PHRASE, RAIN, ROUND, STRIKE, lights, place, round, wet, wrap } from "./score.js";
 import { REACH, TALLER, WIDE, stamps } from "./relief.js";
 import { passages, supply } from "./text.js";
-import { mixes } from "./track.js";
 
 const canvas = document.querySelector("canvas");
 const about = document.querySelector("#about");
@@ -56,7 +55,7 @@ function layout() {
 const face = (width, size) => `640 ${width} ${size}px Archivo, Arial, sans-serif`;
 const quiet = { hop: 0 };
 
-const POSTER = 10; // before the first play the page shows this second, with the first passage standing
+const POSTER = STRIKE + 2; // before the first play the page shows this second, with the first passage standing
 
 /** Where the music is: the passage on the page, or none while letters rain back in. */
 function moment() {
@@ -72,7 +71,7 @@ function moment() {
  */
 function lay() {
   const { now, t, k, into, phrase, letters, page } = moment();
-  const lit = music.playing && !page.still ? lights(t, mixes[music.mix].line > 0) : quiet;
+  const lit = music.playing && !page.still ? lights(t, music.heard()) : quiet;
   // Red is the letters' depth, green their ink. In the heap letters lie flat; on the page they stand tall.
   const low = Math.round(0.8 * STACK * cell);
   const put = (char, x, y, up, ink, scale = 1) => {
@@ -102,7 +101,7 @@ function lay() {
     );
   }
 
-  const seen = phrase && into >= STRIKE ? Math.max(0, wet({ cell: true, lands: STRIKE, leaves: 25, dries: 0.6 }, into)) : 0;
+  const seen = phrase && into >= STRIKE ? Math.max(0, wet({ cell: true, lands: STRIKE, leaves: LOOSE - 1, dries: 0.6 }, into)) : 0;
   const words = !music.playing ? welcome : seen > 0.1 ? `Marcus Aurelius, ${phrase.source}` : "";
   if (about.textContent !== words) about.textContent = words;
   // Every passage that lands turns the letters over: raised, sunk, raised.
