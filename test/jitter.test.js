@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PLAIN, RESET, TICK, jitter } from "../experiments/waveless/jitter.js";
 import { mixes } from "../experiments/waveless/mixes.js";
-import { PHRASE, RAIN, STRIKE, dice, heard, place, round } from "../experiments/waveless/score.js";
+import { dice } from "../experiments/waveless/dice.js";
+import { PHRASE, RAIN, SIXTEENTH, STRIKE, heard, place, round } from "../experiments/waveless/score.js";
+import { take } from "../experiments/waveless/takes.js";
 
 const view = { column: (c) => c, row: (r) => r * 2.4, layer: (l) => 30 - l * 0.42, sky: -3, floor: 40 };
 const { letters } = round(20, 0).phrases[3], page = letters.filter((l) => l.cell), t = STRIKE + 5; // the passage stands
@@ -122,8 +124,9 @@ test("no part of the page flashes more than three times in a second", () => {
       parts.push({ cells: Array.from({ length: 24 }, (_, i) => (row + Math.floor(i / 8)) * wide + column + (i % 8)), way: 0, turns: [] });
     }
     let was = new Array(wide * tall).fill(ground), most = 0, turns = 0, { turned } = shake;
-    for (let n = 0; n * TICK < RAIN; n++) {
-      const now = n * TICK, k = Math.floor(now / PHRASE), { letters } = phrases[k], page = new Array(wide * tall).fill(ground);
+    const pace = SIXTEENTH / take(mix).sixteenth; // a slower band takes longer to get through the same score
+    for (let n = 0; n * TICK * pace < RAIN; n++) {
+      const now = n * TICK * pace, k = Math.floor(now / PHRASE), { letters } = phrases[k], page = new Array(wide * tall).fill(ground);
       shake.tick(heard(now, mix), letters, now - k * PHRASE);
       if (shake.turned !== turned) [turned, turns] = [shake.turned, turns + 1];
       for (const l of letters) if (l.cell) {

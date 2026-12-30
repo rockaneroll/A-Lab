@@ -13,27 +13,29 @@ export function lowpass(m, v, f, damp) {
 
 const blank = (seconds, rate) => new Float32Array(Math.round(seconds * rate));
 
-/** A tape of the last four sixteenths. */
-export const tape = (size) => ({ takes: [0, 1, 2, 3].map(() => [new Float32Array(size), new Float32Array(size)]), dull: [0, 0], deep: [0, 0] });
+/** A loop of tape, long enough for four sixteenths of the slowest band. */
+export const tape = (rate) => ({ reels: [blank(0.7, rate), blank(0.7, rate)], at: 0, dull: [0, 0], deep: [0, 0] });
 
 /**
- * Adds to `out` what was played some sixteenths ago, and records it again a little duller and on the
- * other side. `was` and `mix` are the settings at the start and at the end of this sixteenth, the `n`th.
+ * Adds to `out` what was played `gap` samples ago, and records it again a little duller and on the
+ * other side. `was` and `mix` are the settings at the start and at the end of this sixteenth, `wait` the gap before it.
  */
-export function echo({ takes, dull, deep }, n, input, out, was, mix) {
-  const old = takes[(n + 4 - was.gap) % 4], now = takes[(n + 4 - mix.gap) % 4], next = takes[n % 4], size = out[0].length;
+export function echo(tape, input, out, was, mix, wait, gap) {
+  const { reels, dull, deep } = tape, size = out[0].length, { length } = reels[0];
   for (let i = 0; i < size; i++) {
     const x = i / size, back = was.back + (mix.back - was.back) * x, level = was.echo + (mix.echo - was.echo) * x;
+    const old = (tape.at + length - wait) % length, now = (tape.at + length - gap) % length;
     for (let c = 0; c < 2; c++) {
-      const v = old[c][i] + (now[c][i] - old[c][i]) * x;
+      const v = reels[c][old] + (reels[c][now] - reels[c][old]) * x;
       dull[c] += (v - dull[c]) * 0.42;
       deep[c] += (dull[c] - deep[c]) * 0.03; // the lows leave the loop, or they would pile up
     }
     const left = dull[0] - deep[0], right = dull[1] - deep[1];
     out[0][i] += left * level;
     out[1][i] += right * level;
-    next[0][i] = Math.tanh(input[0][i] + right * back);
-    next[1][i] = Math.tanh(input[1][i] * 0.6 + left * back);
+    reels[0][tape.at] = Math.tanh(input[0][i] + right * back);
+    reels[1][tape.at] = Math.tanh(input[1][i] * 0.6 + left * back);
+    tape.at = (tape.at + 1) % length;
   }
 }
 

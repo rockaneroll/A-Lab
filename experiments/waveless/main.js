@@ -5,10 +5,11 @@ import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
 import { staff } from "../../src/staff.js";
 import { STEPS, bar } from "./bar.js";
+import { dice } from "./dice.js";
 import { BARE, BOX, GAP, SOLID, TICK, jitter } from "./jitter.js";
 import { player } from "./player.js";
 import { REACH, TALLER, WIDE, stamps } from "./relief.js";
-import { BAR, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, count, dice, lights, round, wet, wrap } from "./score.js";
+import { BAR, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, count, lights, round, wet, wrap } from "./score.js";
 import { passages, supply } from "./text.js";
 
 const [canvas, drums, tones] = document.querySelectorAll("canvas");
@@ -70,10 +71,10 @@ function moment() {
   return { now, t, k, into: t - k * PHRASE, phrase, letters: phrase?.letters ?? score(number).next, view: views[k] };
 }
 
-// Everything the band moves is decided on the jitter's clock. In between, the picture holds still.
+// Everything the band moves is decided on the jitter's clock, which goes the same for a slow band. In between, the picture holds still.
 let ticks = 0, lit = {}, kick = 0;
 function follow() {
-  const n = Math.floor(music.now() / TICK), turned = shake.turned;
+  const n = Math.floor(performance.now() / 1000 / TICK), turned = shake.turned;
   if (!music.playing || calm()) {
     shake.settle();
     [lit, kick] = [{}, 0];

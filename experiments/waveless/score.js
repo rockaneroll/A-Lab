@@ -1,7 +1,8 @@
-import { mixes, strike } from "./mixes.js";
+import { dice } from "./dice.js";
+import { strike, take } from "./takes.js";
 import { passages, supply } from "./text.js";
 
-/** 174 beats a minute, rounded so that a sixteenth is a whole number of samples. */
+/** The page counts in seconds at 174 beats a minute. A band that goes slower takes longer over them, and the page with it. */
 export const SIXTEENTH = 0.08625;
 export const BAR = 16 * SIXTEENTH;
 /** A passage takes 24 bars: eight to gather, twelve to hold, four to let go. */
@@ -14,19 +15,10 @@ export const ROUND = RAIN + 8 * BAR;
 
 const RISE = 1.2, FALL = 14 * SIXTEENTH; // whole sixteenths, so what leaves on the grid lands on it
 
-/** When sixteenth number n sounds. Every second one leans back a little: that is the swing. */
-export const step = (n) => n * SIXTEENTH + (n % 2 ? 0.004 : 0);
+/** When sixteenth number n sounds. Every second one leans back, in some bands further than in others: that is the swing. */
+export const step = (n, mix = "deep") => (n + (n % 2 ? take(mix).late : 0)) * SIXTEENTH;
 /** The number of the sixteenth that second t falls in. */
 export const count = (t) => Math.floor(t / SIXTEENTH + 1e-6);
-
-export function dice(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Spreads `hits` over `steps` as evenly as whole steps allow, which is how most dance rhythms are built. */
 export const spread = (hits, steps) => Array.from({ length: hits }, (_, i) => Math.floor((i * steps) / hits));
@@ -229,16 +221,16 @@ export function plays(name, t, mix) {
   if (name === "bass" && into >= 96 && into < 128) return false;
   if (name === "kick" && into >= 112 && into < 128) return false;
   if ((name === "kick" || name === "snare") && into >= 368) return false;
-  return name === mixes[mix]?.lead || band[k][into < (k < passages.length ? 128 : 64) ? 0 : 1].has(name);
+  return (mix && name === take(mix).lead) || band[k][into < (k < passages.length ? 128 : 64) ? 0 : 1].has(name);
 }
 
 /** Seconds since this player last struck, and how hard, looking back over one bar. `heeds` can leave strikes out. */
 function last(player, t, mix, heeds = () => true) {
   let n = count(t);
-  if (step(n) > t) n--;
+  if (step(n, mix) > t) n--;
   for (let m = n; m > n - 16 && m >= 0; m--) {
     const hit = plays(player, m * SIXTEENTH, mix) ? strike(mix, player, m) : 0;
-    if (hit && heeds(m)) return { since: t - step(m), hit };
+    if (hit && heeds(m)) return { since: t - step(m, mix), hit };
   }
   return { since: Infinity, hit: 0 };
 }
@@ -252,20 +244,31 @@ export function heard(t, mix) {
   return { kick: ring(0.12, "kick"), clap: ring(0.1, "snare"), hat: ring(0.05, "hat", "ride"), bass: ring(0.3, "bass"), line: ring(0.16, "line", "chord") };
 }
 
-/** Each pitch of the acid line belongs to one consonant, the commonest pitch to the commonest letter. */
-const owners = { "-12": "T", 0: "S", "-9": "N", "-2": "R", "-5": "W", "-7": "PV", "-14": "Y", 3: "QXZ" };
+/** Each pitch of a line that leads belongs to some of the last consonants, the commonest pitch to the commonest letter. */
+const singers = ["T", "S", "N", "R", "W", "PV", "Y", "QXZ"], ranks = {};
+function rank(mix) {
+  if (ranks[mix]) return ranks[mix];
+  const often = {};
+  for (const step of take(mix).line) if (step?.hit) often[step.note] = (often[step.note] ?? 0) + 1;
+  return (ranks[mix] = Object.keys(often).sort((a, b) => often[b] - often[a]));
+}
+/** Whether this letter answers this pitch. Every letter has a pitch, and every pitch a letter. */
+function answers(char, note, mix) {
+  const pitches = rank(mix), own = singers.findIndex((letters) => letters.includes(char));
+  return pitches.indexOf(`${note}`) % singers.length === own % Math.min(pitches.length, singers.length);
+}
 
 /**
  * How brightly each letter answers the band at second `t`, 0 to 1. Chords own the vowels, the bass
- * owns B to M, and the line, or the hat when no line is written for a letter, owns the rest.
+ * owns B to M, and the line where it leads the band, or else the hat, owns the rest.
  */
 export function lights(t, mix) {
   const glow = (player, heeds) => { const { since, hit } = last(player, t, mix, heeds); return hit * Math.exp(-since / 0.14); };
-  const vowel = glow("chord"), low = glow("bass"), acid = mix === "acid" && plays("line", t, mix), top = acid ? 0 : glow("hat");
-  const lit = {}, { line } = mixes[mix];
+  const vowel = glow("chord"), low = glow("bass"), { lead, line } = take(mix), sings = lead === "line", top = sings ? 0 : glow("hat");
+  const lit = {};
   for (const char of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
     lit[char] = "AEIOU".includes(char) ? vowel : char < "N" ? low
-      : acid ? glow("line", (m) => owners[line[m % line.length].note].includes(char)) : top;
+      : sings ? glow("line", (m) => answers(char, line[m % line.length].note, mix)) : top;
   }
   return lit;
 }

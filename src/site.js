@@ -8,5 +8,5 @@ export const experiments = [
   { slug: "chladni", title: "Chladni", line: "Sand finds the quiet parts of a ringing plate." },
   { slug: "marble", title: "Marble", line: "Lines on water, combed until they turn to pattern." },
   { slug: "prism", title: "Prism", line: "One sheet of light, folded by glass." },
-  { slug: "waveless", title: "Waveless", line: "The Meditations over breaks and bass." },
+  { slug: "waveless", title: "Waveless", line: "The Meditations, played by eight bands." },
 ];
