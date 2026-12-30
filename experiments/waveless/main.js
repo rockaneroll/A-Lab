@@ -1,6 +1,7 @@
 import "../../src/names.js";
 import { door } from "../../src/door.js";
 import { lines, page } from "../../src/lines.js";
+import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
 import { staff } from "../../src/staff.js";
 import { STEPS, bar } from "./bar.js";
@@ -11,7 +12,7 @@ import { BAR, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, count, dice, lights, round
 import { passages, supply } from "./text.js";
 
 const [canvas, drums, tones] = document.querySelectorAll("canvas");
-const [readout, place, listen] = ["output", "#bar", "#listen"].map((name) => document.querySelector(name));
+const [readout, place] = ["output", "#bar"].map((name) => document.querySelector(name));
 const frame = canvas.parentElement; // it keeps its size where the canvas cannot be drawn
 let width = frame.clientWidth, height = frame.clientHeight;
 // The letters are laid on a page nobody sees; the lines read it and bend.
@@ -158,28 +159,12 @@ function engrave() {
   write[0](drums, at);
   write[1](tones, at);
   for (const b of buttons) if ((b.ariaPressed === "true") !== (playing && b.dataset.mix === music.mix)) b.ariaPressed = String(b.ariaPressed !== "true");
-  put(listen, playing ? "Stop" : "Listen");
+  show();
 }
 
-// The music is on from the start. A browser that wants a press first gets its music with the first press,
-// touch or key, wherever it lands. Once someone has said stop, nothing starts it but them.
-let quiet = false;
-function play(mix) {
-  quiet = false;
-  if (document.hidden) return;
-  if (!music.now()) flat = 1; // the first kick knocks the poster flat
-  music.play(true, mix);
-}
-function stop() {
-  quiet = true;
-  music.play(false);
-}
-for (const kind of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(kind, (event) => {
-  if (!quiet && !music.playing && event.key !== " " && !event.target.closest?.(".controls, a")) play();
-}, true);
-document.addEventListener("visibilitychange", () => { if (document.hidden) music.play(false); else if (!quiet) play(); });
+let flat = 0;
+const { play, stop, show } = listen(music, () => { if (!music.now()) flat = 1; }); // the first kick knocks the poster flat
 buttons.forEach((b) => b.addEventListener("click", () => (b.ariaPressed === "true" ? stop() : play(b.dataset.mix))));
-listen.addEventListener("click", () => (music.playing ? stop() : play()));
 
 // Tap a letter to call it; drag to slide the filter, higher up for more bite. Arrow keys slide it too.
 const hand = { down: false, held: false, x: 0, bite: 0, grip: 0 };
@@ -215,8 +200,7 @@ addEventListener("keydown", (event) => {
   const slide = { ArrowLeft: -0.03, ArrowRight: 0.03 }[event.key];
   if (slide && music.playing) grab(Math.min(width, Math.max(0, (hand.x || width / 2) + slide * width)), height / 2);
   if (event.repeat) return;
-  if (event.key === " " && !event.target.closest("button, a")) event.preventDefault(), music.playing ? stop() : play();
-  else if (event.key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  if (event.key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   else if (/^[a-z]$/i.test(event.key) && music.playing) music.call(event.key.toUpperCase());
 });
 addEventListener("keyup", (event) => { if (event.key.startsWith("Arrow")) release(); });
@@ -234,7 +218,7 @@ vec2 field(vec2 p) {
   float ground = kind < 1.0 ? -kind : kind < 2.0 ? mix(-1.0, 0.5, kind - 1.0) : mix(0.5, 1.2, kind - 2.0);
   return vec2(sea - 1.7 * uSide * max(deep, 0.0), mix(ground, weight, smoothstep(0.0, 0.1 * uReach, deep)));
 }`);
-let reading, flat = 0;
+let reading;
 play();
 loop((dt, time) => {
   hand.grip += ((hand.held ? 1 : 0) - hand.grip) * (1 - Math.exp(-dt / 0.08));

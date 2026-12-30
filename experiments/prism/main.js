@@ -1,8 +1,11 @@
 import "../../src/names.js";
 import { door } from "../../src/door.js";
+import { ear } from "../../src/home/ear.js";
 import { page, shade, THIN } from "../../src/lines.js";
+import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
 import { fours, staff } from "../../src/staff.js";
+import { player } from "../waveless/player.js";
 import { index, landed, placed, trace } from "./optics.js";
 
 const [canvas, scale, floor] = document.querySelectorAll("canvas");
@@ -24,6 +27,7 @@ const glasses = [
 ]; // sizes in short sides of the window
 const light = { angle: 0 }; // 0 falls straight down
 const MOST = Math.PI / 3; // and this far to either side
+const KNOCK = 0.05; // how far the hardest snare throws it
 let dirty = true;
 
 function arrange() {
@@ -64,9 +68,9 @@ function engrave() {
   angle.setAttribute("aria-valuetext", `${says}, ${where.toLowerCase()}`);
 }
 
-/** Draws every line of light. `open` turns the glass from air (0) to glass (1). */
-function paint(open) {
-  const ratio = canvas.width / width, dx = Math.sin(light.angle), dy = Math.cos(light.angle);
+/** Draws every line of light, falling at `slant`. `open` turns the glass from air (0) to glass (1). */
+function paint(open, slant) {
+  const ratio = canvas.width / width, dx = Math.sin(slant), dy = Math.cos(slant);
   const reach = Math.hypot(width, height), count = Math.ceil((0.5 * reach) / pitch);
   const bare = new Path2D(), stray = new Path2D(), inside = colours.map(() => new Path2D()), outside = colours.map(() => new Path2D());
   const stroke = (path, [ax, ay], [bx, by]) => { path.moveTo(ax, ay); path.lineTo(bx, by); };
@@ -166,10 +170,20 @@ addEventListener("keydown", (e) => {
   const by = { ArrowLeft: 0.02, ArrowRight: -0.02 }[e.key];
   if (by && e.target === document.body) tilt(by);
 });
+const music = player(), hear = ear(music);
+music.mix = "acid";
+const { play, show } = listen(music);
+
 resize();
-let was = -1;
+play();
+let was = -1, knock = 0;
 loop((dt, time) => {
-  const open = door(dt);
+  const open = door(dt), { struck, clap } = hear(), before = knock;
+  show();
+  // Every snare knocks the light aside for a moment, unless a hand is aiming it.
+  knock = Math.abs(knock) < 0.001 ? 0 : knock * Math.exp(-dt / 0.14);
+  if (struck.clap && !held && !angle.matches(":active") && !calm()) knock = clap * (Math.random() < 0.5 ? -KNOCK : KNOCK);
+  if (knock || before) dirty = true;
   // Until someone takes over, the light sways a little to show it is live.
   if (!touched) { light.angle = 0.06 * open * Math.sin(time * 0.5); dirty = true; }
   engrave();
@@ -180,5 +194,5 @@ loop((dt, time) => {
     const [x, y] = glass.r ? [glass.x, glass.y] : placed(glass)[0];
     glass.handle.style.translate = `${x}px ${y}px`;
   }
-  paint(open);
+  paint(open, light.angle + knock);
 });

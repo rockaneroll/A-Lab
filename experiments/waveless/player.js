@@ -5,6 +5,7 @@ import { pluck } from "./voices.js";
 
 const RATE = 48000; // a sixteenth is then a whole number of samples
 const GRAINS = 4; // loudness readings to a sixteenth
+const AHEAD = 1; // seconds of music kept ready
 const QUIET = { kick: 0, clap: 0, hat: 0, bass: 0, line: 0, loud: 0 };
 
 /** Streams the band into the speakers. */
@@ -39,12 +40,15 @@ export function player() {
 
   const start = (n) => origin + n * SIXTEENTH;
 
-  /** Keeps a little music ready: enough for one slow frame, or for the sleepy timers of a hidden tab. */
+  /**
+   * Keeps music ready, enough for a row of slow frames. A button takes back what has not begun, so it is heard no later
+   * for that. At most four sixteenths are made at a time, so that no frame has to wait for more.
+   */
   function feed() {
     if (!self.playing) return;
     tuneUp(); // before the clock is read: the first time it takes as long as a sixteenth
     if (start(next) < audio.currentTime + 0.01) origin = Math.ceil((audio.currentTime + 0.1) * RATE) / RATE - next * SIXTEENTH;
-    while (start(next) < audio.currentTime + (document.hidden ? 2.5 : 0.35)) {
+    for (let made = 0; made < 4 && start(next) < audio.currentTime + AHEAD; made++) {
       const saved = band.save(), sides = band(self.mix);
       queue.push({ n: next, mix: self.mix, saved, loud: loudness(sides), source: sound(sides, start(next)) });
       next++;
@@ -53,7 +57,6 @@ export function player() {
     queue = queue.filter(({ n }) => (n + 2) * SIXTEENTH > now);
   }
   setInterval(feed, 60);
-  document.addEventListener("visibilitychange", feed);
 
   /** Takes back every sixteenth that has not begun, so that a button is heard from the very next one. */
   function rewind() {

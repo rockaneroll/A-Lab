@@ -1,8 +1,10 @@
 import "../../src/names.js";
 import { door } from "../../src/door.js";
 import { FULL, page, shade, THIN } from "../../src/lines.js";
+import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
 import { fours, staff } from "../../src/staff.js";
+import { player } from "../waveless/player.js";
 import { comb, cover, disc, displace, drag, refine, strand, toSvg } from "./ink.js";
 
 const [canvas, record, across] = document.querySelectorAll("canvas");
@@ -143,8 +145,13 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas);
 
+const music = player();
+music.mix = "dub";
+const { play, show } = listen(music);
+
 let open = 0, held = 0, due = 0;
 resize();
+play();
 loop((dt) => {
   if (open < 1) {
     open = Math.min(1, 2.5 * door(dt));
@@ -153,8 +160,8 @@ loop((dt) => {
   }
   held = hand.down && !hand.moved ? held + dt : 0;
   if (held > 0.3 + hand.fed * 0.28) { drop(hand.x, hand.y, 0); if (!hand.fed++) note("drop", 1 - hand.y / height); }
-  // Sixty moves a second, whatever the screen's rate.
-  due = Math.min(4, due + dt * 60);
+  // Sixty moves a second, whatever the screen's rate. While the band plays, every kick pulls and then lets go.
+  due = Math.min(4, due + dt * 60 * (music.playing && !calm() ? 0.5 + 2.5 * music.levels().kick : 1));
   let moved = false;
   for (; due >= 1; due--) { const move = moves.shift(); if (move) { move(); moved = true; } }
   if (moved) smooth();
@@ -164,6 +171,7 @@ loop((dt) => {
     lying = Array.from(sums, (sum) => Math.min(1, sum / FULL));
   }
   engrave();
+  show();
   if (!dirty) return;
   dirty = false;
   const ratio = canvas.width / width;
