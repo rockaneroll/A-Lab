@@ -12,8 +12,7 @@ header { display: flex; flex-direction: column; padding: 28px var(--edge) 20px; 
 h1 { font-size: var(--title); }
 header p { margin-top: max(20px, 0.24 * var(--title)); min-height: 40px; text-wrap: balance; }
 
-/* Until a piece draws, its window shows the straight lines every piece starts and ends with. Line centres sit on its middle. */
-.window { grid-area: 1 / 2 / 3 / 3; position: sticky; top: 0; height: 100vh; overflow: hidden; background: 50% 0 / var(--pitch) 100% repeat linear-gradient(90deg, transparent calc(50% - max(0.5px, 0.065 * var(--pitch))), var(--faint) 0 calc(50% + max(0.5px, 0.065 * var(--pitch))), transparent 0); }
+.window { grid-area: 1 / 2 / 3 / 3; position: sticky; top: 0; height: 100vh; }
 .flat .window canvas { display: none; }
 .flat .window::after { content: "This page needs WebGL2, which this browser does not offer."; position: absolute; inset: 28px auto auto var(--edge); padding: 4px 8px; background: var(--ground); }
 .handle { position: absolute; left: -22px; top: -22px; width: 44px; min-height: 0; height: 44px; padding: 0; border-radius: 50%; background: radial-gradient(circle, var(--ground) 0 2px, var(--ink) 3px 6px, transparent 7px); cursor: grab; touch-action: none; }

@@ -1,13 +1,14 @@
 // Turns the levels of a player into what has just been struck.
 import { SIXTEENTH } from "../../experiments/waveless/score.js";
 
-/** Call once a frame. Answers the levels, the sixteenth being heard, and which players have struck since the last call. */
+/** Call once a frame. Answers the levels, the sixteenth being heard, how far on it is, and which players have struck since the last call. */
 export function ear(music) {
   let was = {};
   return () => {
     const levels = music.levels(), struck = {};
     for (const name in levels) struck[name] = levels[name] > (was[name] ?? 0) + 0.02; // a level only falls until the next strike
     was = levels;
-    return { ...levels, struck, playing: music.playing, step: Math.floor(music.now() / SIXTEENTH) };
+    const beat = music.now() / SIXTEENTH;
+    return { ...levels, struck, playing: music.playing, beat, step: Math.floor(beat) };
   };
 }

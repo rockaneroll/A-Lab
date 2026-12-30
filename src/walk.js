@@ -2,10 +2,16 @@
 // Every other page opens on top of it, in a frame that fills the window. The address, the title, Back, Forward and
 // Reload are those of plain pages, and without this file the links are plain links.
 import { player } from "../experiments/waveless/player.js";
+import { calm } from "./loop.js";
+import { turn } from "./turn.js";
+
+export const SHUT = 0.45; // seconds a page has to straighten its lines before the next one takes its place
 
 const host = window.frameElement?.lab; // what the first page lends to the one on top of it
 if (host) host.known = true;
 export const framed = Boolean(host);
+/** Whether the page is in view, and not still loading behind the one before it. */
+export const shown = () => !host || host.shown;
 
 /** Goes to another page of the lab. */
 export const walk = host?.walk ?? go;
@@ -13,6 +19,8 @@ export const walk = host?.walk ?? go;
 const place = ({ pathname }) => pathname.replace(/index\.html$/, "");
 const own = { place: place(location), title: document.title };
 let on = null, coming = null; // the page on top, and the one that is still loading
+let finish = null; // ends the turn that is under way
+let shut = 0, ready = null, frame; // seconds until the page in view has straightened its lines, and what comes then
 
 function go(href) {
   // The address is about to be another page's. What the first page still has to load, its icon say, stays where it was.
@@ -22,32 +30,59 @@ function go(href) {
 }
 if (!host) addEventListener("popstate", show);
 
+/** The first page hears what a browser tells a page that it keeps. */
+const tell = (kind) => dispatchEvent(new PageTransitionEvent(kind, { persisted: true }));
+
+/** Counts the seconds the way loop() does, so that a page that is slow to draw gets to straighten its lines as well. */
+function count(last = performance.now()) {
+  frame = requestAnimationFrame((now) => {
+    shut -= Math.min(Math.max(now - last, 0) / 1000, 0.05);
+    if (shut > 0) count(now);
+    else ready?.();
+  });
+}
+/** Does it as soon as the page in view has straightened its lines. */
+function then(next) {
+  if (shut > 0) ready = next;
+  else next();
+}
+
 /** Shows the page that the address names. */
 function show() {
+  finish?.();
+  cancelAnimationFrame(frame);
   coming?.remove();
-  coming = null;
-  if (place(location) === own.place) {
-    on?.remove();
+  coming = ready = null;
+  const home = place(location) === own.place;
+  if (home && !on) return tell("pageshow"); // it was about to leave, and stays
+  (on?.contentWindow ?? window).dispatchEvent(new Event("leave"));
+  shut = calm() ? 0 : SHUT;
+  if (shut) count();
+  if (home) return then(() => {
+    const old = on;
     on = null;
     document.body.classList.remove("covered");
     document.title = own.title;
     focus();
-    // The first page hears what a browser tells a page that it has kept.
-    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-    return;
-  }
+    finish = turn({ from: old.contentDocument, to: document, top: old, open: () => tell("pageshow"), done() { finish = null; old.remove(); } });
+  });
   const next = coming = document.createElement("iframe"), lab = next.lab = { walk: go, player };
   next.allowFullscreen = true;
   next.addEventListener("load", () => {
     if (next !== coming) return;
     if (!lab.known) return location.reload(); // no page of this lab: it gets the window to itself
-    if (!on) dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
-    on?.remove();
-    [on, coming] = [next, null];
-    document.title = next.title = next.contentDocument.title;
-    document.body.classList.add("covered");
-    next.classList.add("open");
-    next.contentWindow.focus();
+    then(() => {
+      const old = on;
+      if (!old) tell("pagehide");
+      [on, coming] = [next, null];
+      document.title = next.title = next.contentDocument.title;
+      next.classList.add("open");
+      next.contentWindow.focus();
+      finish = turn({
+        from: old?.contentDocument ?? document, to: next.contentDocument, top: next, open() { lab.shown = true; },
+        done() { finish = null; old?.remove(); document.body.classList.add("covered"); },
+      });
+    });
   });
   next.src = location.href;
   document.body.append(next);

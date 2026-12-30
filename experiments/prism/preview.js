@@ -1,5 +1,5 @@
 // One sheet of light through a pair of prisms: the first folds it over itself, the second lays it straight again.
-import { THIN, page } from "../../src/lines.js";
+import { THIN, page, shade } from "../../src/lines.js";
 import { index, trace } from "./optics.js";
 
 const BASE = 0.646; // the angle at the foot of the glass
@@ -26,7 +26,7 @@ export function preview(canvas) {
       glasses.push({ x, y: (h - whole) / 2, turn, corners: [[0, deep], [-half, 0], [half, 0]] }, { x, y: (h + whole) / 2, turn: -turn, corners: [[0, -deep], [half, 0], [-half, 0]] });
     }
 
-    const dx = Math.sin(angle), dy = Math.cos(angle), reach = Math.hypot(w, h), count = Math.ceil(reach / (2 * pitch));
+    const dx = Math.sin(angle * open), dy = Math.cos(angle * open), reach = Math.hypot(w, h), count = Math.ceil(reach / (2 * pitch));
     const [bare, inside, outside] = [new Path2D(), new Path2D(), new Path2D()];
     const line = (path, [ax, ay], [bx, by]) => { path.moveTo(ax, ay); path.lineTo(bx, by); };
     for (let k = -count; k <= count; k++) {
@@ -41,8 +41,9 @@ export function preview(canvas) {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.fillStyle = ground;
     context.fillRect(0, 0, w, h);
-    for (const [path, tone, share, cover] of [[bare, faint, THIN, 1], [outside, ink, 0.24, 0.72], [inside, ink, 0.5, 1]]) {
-      Object.assign(context, { strokeStyle: tone, lineWidth: share * pitch, globalAlpha: cover });
+    const tone = shade(faint, ink, open); // in air the light is the straight lines of the page
+    for (const [path, colour, share, cover] of [[bare, faint, THIN, 1], [outside, tone, 0.24, 0.72], [inside, tone, 0.5, 1]]) {
+      Object.assign(context, { strokeStyle: colour, lineWidth: (THIN + (share - THIN) * open) * pitch, globalAlpha: 1 + (cover - 1) * open });
       context.stroke(path);
     }
     context.globalAlpha = 1;

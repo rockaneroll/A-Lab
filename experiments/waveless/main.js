@@ -72,9 +72,9 @@ function moment() {
 }
 
 // Everything the band moves is decided on the jitter's clock, which goes the same for a slow band. In between, the picture holds still.
-let ticks = 0, lit = {}, kick = 0;
-function follow() {
-  const n = Math.floor(performance.now() / 1000 / TICK), turned = shake.turned;
+let ticks = 0, lit = {}, kick = 0, turned = false;
+function follow(open) {
+  const n = Math.floor(performance.now() / 1000 / TICK);
   if (!music.playing || calm()) {
     shake.settle();
     [lit, kick] = [{}, 0];
@@ -84,7 +84,8 @@ function follow() {
     [lit, kick] = [lights(t, music.heard()), levels.kick];
   }
   ticks = n;
-  if (shake.turned !== turned) trade(shake.turned);
+  // As long as another page is still in view next to this one, both keep the same colours.
+  if ((shake.turned && open > 0.1) !== turned) trade(turned = !turned);
 }
 
 /** Trades the ground's colour for the lines', or gives both back. */
@@ -221,8 +222,9 @@ let reading;
 begin();
 loop((dt, time) => {
   hand.grip += ((hand.held ? 1 : 0) - hand.grip) * (1 - Math.exp(-dt / 0.08));
-  follow();
-  const side = lay(), open = door(dt);
+  const open = door(dt);
+  follow(open);
+  const side = lay();
   flat *= Math.exp(-dt / 0.2);
   lined?.draw({ uSheet: sheet, uTime: calm() ? 3 : time, uSide: side, uReach: (2 * REACH * cell) / Math.min(width, height), uKick: kick, uSplit: open }, open * (1 - flat), dt);
   engrave();
