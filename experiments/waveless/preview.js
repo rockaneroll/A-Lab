@@ -1,19 +1,15 @@
-// The passages one word at a time, raised out of the lines. While music plays the drums turn the pages.
+// The passages one word at a time, a bar for each. The drums run down its lines as they do on the page, and its letters stand when they are sung.
 import { lines } from "../../src/lines.js";
-import { depth } from "./relief.js";
+import { calm } from "../../src/loop.js";
+import { field } from "./field.js";
+import { stamps } from "./relief.js";
+import { ROUND, SIXTEENTH } from "./score.js";
+import { clear, lay } from "./sheet.js";
 import { passages } from "./text.js";
+import { POINTS, reach, standing, waves } from "./waves.js";
 
-const DEEP = 14; // pixels from the outline at which a letter is as deep as it gets
-
-const field = `
-uniform sampler2D uWord;
-uniform float uTide, uKick;
-vec2 field(vec2 p) {
-  vec2 size = uRes / min(uRes.x, uRes.y);
-  float deep = 2.0 * texture(uWord, 0.5 * p / size * vec2(1, -1) + 0.5).r - 1.0;
-  float sea = 0.06 * sin(2.6 * p.y + uTide) + 0.03 * sin(4.8 * p.y - 1.4 * p.x - 1.7 * uTide);
-  return vec2(sea - 0.17 * (1.5 + uKick) * max(deep, 0.0), deep > 0.0 ? 1.3 : 0.0);
-}`;
+const face = (width, size) => `800 ${width} ${size}px Archivo, Arial, sans-serif`;
+const FLAT = new Float32Array(POINTS);
 
 /** Fills a hidden canvas with rows of heavy letters. `width` is a font-stretch, `most` how far the letters may be pulled wider. */
 function press(rows, w, h, { width, room, most, gap = 0 }) {
@@ -43,25 +39,25 @@ export function word(letters, { width, height, columns, bands, band }) {
 }
 
 export function preview(canvas) {
-  const view = lines(canvas, field);
-  let k = Math.floor(Math.random() * passages.length), i = 0, wait = 0, tide = 0, words = read(), pressed = "", picture;
+  const view = lines(canvas, field), sheet = document.createElement("canvas"), context = sheet.getContext("2d", { alpha: false });
+  let k = Math.floor(Math.random() * passages.length), i = 0, wait = 0, bar = -1, words = read(), cut = "", stamp;
   function read() { return passages[k].text.toUpperCase().replace(/[^A-Z ]/g, "").split(" "); }
+  function turn() { if (++i === words.length) [i, k] = [0, (k + 1) % passages.length], words = read(); }
 
   return {
-    draw({ dt, heard, open }) {
-      wait += dt;
-      tide += dt * (0.5 + 3 * heard.loud);
-      if (heard.playing ? (heard.struck.kick || heard.struck.clap) && wait > 0.3 : wait > 1.6) {
-        wait = 0;
-        if (++i === words.length) [i, k] = [0, (k + 1) % passages.length], words = read();
-      }
-      const { clientWidth: w, clientHeight: h } = canvas, key = `${words[i]} ${w} ${h}`;
-      if (key !== pressed) {
-        const { cover, ...size } = press([words[i]], w, h, { width: "extra-condensed", room: 0.9, most: 1.7, gap: 0.2 * h });
-        picture = { ...size, data: Uint8Array.from(depth(cover, size.width), (d) => 255 * Math.min(1, Math.max(0, 0.5 + d / (2 * DEEP)))) };
-        pressed = key;
-      }
-      view?.draw({ uWord: picture, uTide: tide, uKick: heard.kick }, open, dt);
+    draw({ dt, heard, mix, open }) {
+      const moves = heard.playing && !calm(), now = heard.step >> 4;
+      wait = moves ? 0 : wait + dt;
+      if (moves ? now !== bar : wait > 1.6) { wait = 0; turn(); }
+      bar = now;
+
+      const { clientWidth: w, clientHeight: h } = canvas, letters = [...words[i]], tall = Math.round(0.8 * h), cell = Math.min((0.92 * w) / letters.length, 0.46 * tall);
+      if (!w || !h) return;
+      if (`${w} ${h} ${cell}` !== cut) [cut, stamp, sheet.width, sheet.height] = [`${w} ${h} ${cell}`, stamps(cell, face), w, h];
+      const t = (heard.beat * SIXTEENTH) % ROUND, stands = moves ? standing(t, mix) : () => 0;
+      clear(context);
+      letters.forEach((char, n) => lay(context, stamp, { char, x: w / 2 + (n - (letters.length - 1) / 2) * cell, y: h / 2, cell, tall, stands: stands(char) }));
+      view?.draw({ uSheet: sheet, uWave: moves ? waves(t, mix) : FLAT, uCell: (2 * cell) / Math.min(w, h), uFar: reach(mix) }, open, dt);
     },
     say: () => passages[k].source,
     shown: () => words[i],

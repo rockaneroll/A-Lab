@@ -193,7 +193,7 @@ if (!framed) notes.bare();
 begin();
 let told = 0;
 loop((dt, time) => {
-  const heard = hear(), still = calm(), playing = music.playing;
+  const heard = hear(), mix = music.heard(), still = calm(), playing = music.playing;
   show();
   $("#listen").classList.toggle("on", playing);
   rule();
@@ -210,7 +210,7 @@ loop((dt, time) => {
     // A piece opens once the staves are written, those beside it where it has any.
     const open = door(dt, !spelled || (right <= paper.left && notes.waits(((top + bottom) / 2 - paper.top) / paper.height)));
     item.classList.toggle("lit", i === asked);
-    if (bottom > 0 && top < innerHeight) draw?.({ dt: still ? 0 : dt, time: still ? 0 : time, heard, open });
+    if (bottom > 0 && top < innerHeight) draw?.({ dt: still ? 0 : dt, time: still ? 0 : time, heard, mix, open });
   }
   if (time - told > 0.15) {
     told = time;

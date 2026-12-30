@@ -5,11 +5,13 @@ import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
 import { staff } from "../../src/staff.js";
 import { STEPS, bar } from "./bar.js";
+import { field } from "./field.js";
 import { player } from "./player.js";
-import { TALLER, WIDE, stamps } from "./relief.js";
+import { stamps } from "./relief.js";
 import { BAR, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, count, place, round, wet, wrap } from "./score.js";
+import { FREE, clear, lay } from "./sheet.js";
 import { passages } from "./text.js";
-import { CLEAR, POINTS, reach, standing, waves } from "./waves.js";
+import { POINTS, reach, standing, waves } from "./waves.js";
 
 const [canvas, drums, tones] = document.querySelectorAll("canvas");
 const [readout, where] = ["output", "#bar"].map((name) => document.querySelector(name));
@@ -66,41 +68,30 @@ function moment() {
   return { now, t, k, into: t - k * PHRASE, phrase, letters: phrase?.letters ?? score(number).next, view: views[k] };
 }
 
-const FREE = 0.8, FIRM = 1.12; // how heavy the lines are in a letter that goes with the waves, and in one that stands
+const PALE = 0.3, DRY = 0.62; // the weight of the lines in a letter on its way, and in one at home whose ink has dried
 const RINGS = 0.3; // seconds for which a letter stands that was only tapped
 
-/** How firmly each letter stands, 0 to 1: because it is being played, or because a hand is on it. */
+/** How firmly each letter stands, 0 to 1: because it is being played, as far as it is `home`, or because a hand is on it. */
 function firmness({ now, t }) {
   const sung = music.playing && !calm() ? standing(t, music.heard()) : () => 0, held = new Set(holds.values());
-  return (char) => {
+  return (char, home) => {
     const since = now - (music.called[char] ?? -Infinity);
-    return Math.max(sung(char), held.has(char) || (since >= 0 && since < RINGS) ? 1 : since >= 0 ? Math.exp((RINGS - since) / 0.07) : 0);
+    return Math.max(sung(char) * home, held.has(char) || (since >= 0 && since < RINGS) ? 1 : since >= 0 ? Math.exp((RINGS - since) / 0.07) : 0);
   };
 }
 
-/**
- * Lays the letters out: red is how deep inside a letter a point is, green the weight of the lines there, and blue how
- * still they lie. A dragging hand is a filter: letters to its left pass, those to its right thin away.
- */
-function lay({ into, letters, view, ...moment }) {
-  context.globalCompositeOperation = "source-over";
-  context.fillStyle = "#000";
-  context.fillRect(0, 0, width, height);
-  context.globalCompositeOperation = "lighten";
-  const firm = firmness(moment), room = Math.round(CLEAR * cell), { tall } = view;
+/** How near a letter is to its place on the page, 0 to 1. On the way it is pale: it crosses many lines, and would flash. */
+const home = ({ cell: seat }, x, y, view) => (seat ? Math.max(0, 1 - Math.hypot(x - view.column(seat.column), y - view.row(seat.row)) / cell) ** 2 : 0);
+
+/** Lays out the letters of this moment. A dragging hand is a filter: letters to its left pass, those to its right thin away. */
+function set({ into, letters, view, ...moment }) {
+  clear(context);
+  const firm = firmness(moment), { tall } = view;
   for (const letter of letters) {
     const { char } = letter, { x, y } = place(letter, into, view);
     if (y > height + tall / 2 || y < -tall / 2) continue;
-    const stands = firm(char), past = 1 / (1 + Math.exp((hand.x - x) / cell / 0.6));
-    const weight = (0.62 + (FREE - 0.62) * wet(letter, into)) * (1 - 0.45 * hand.grip * past);
-    const w = WIDE * cell, h = tall + TALLER * cell;
-    context.drawImage(stamp(char, tall), x - w / 2, y - h / 2, w, h);
-    context.fillStyle = `rgb(0 ${(255 * (weight + (FIRM - weight) * stands)) / 2} 0)`;
-    context.fillRect(x - cell / 2, y - tall / 2 - 2, cell, tall + 4);
-    if (stands < 0.01) continue;
-    context.globalAlpha = stands;
-    context.drawImage(stamp(char, tall, room), x - cell / 2 - room, y - tall / 2 - room, cell + 2 * room, tall + 2 * room);
-    context.globalAlpha = 1;
+    const at = home(letter, x, y, view), past = 1 / (1 + Math.exp((hand.x - x) / cell / 0.6));
+    lay(context, stamp, { char, x, y, cell, tall, weight: (PALE + (DRY - PALE) * at + (FREE - DRY) * wet(letter, into)) * (1 - 0.45 * hand.grip * past), stands: firm(char, at) });
   }
 }
 
@@ -173,26 +164,13 @@ for (const type of ["blur", "pagehide"]) addEventListener(type, () => [hand.held
 await document.fonts.load(face("normal", 20)).catch(() => {});
 layout();
 new ResizeObserver(layout).observe(frame);
-const lined = lines(canvas, `
-uniform sampler2D uSheet;
-uniform vec4 uWave[${POINTS / 4}];
-uniform float uCell, uFar;
-float point(int i) { return uWave[i >> 2][i & 3]; }
-vec2 field(vec2 p) {
-  vec2 size = uRes / min(uRes.x, uRes.y);
-  vec2 at = p / size * vec2(0.5, -0.5) + 0.5;
-  float y = clamp(at.y, 0.0, 1.0) * ${POINTS - 1}.0;
-  int i = min(int(y), ${POINTS - 2});
-  float still = smoothstep(0.0, 1.0, texture(uSheet, at).b), wave = mix(point(i), point(i + 1), y - float(i)) * (1.0 - still);
-  vec2 letter = texture(uSheet, at + vec2(0.5 * wave * uCell / size.x, 0.0)).rg;
-  return vec2(wave * uCell, mix(0.2 * min(1.0, abs(wave) / uFar), 2.0 * letter.g, smoothstep(0.44, 0.56, letter.r)));
-}`);
+const lined = lines(canvas, field);
 let reading;
 begin();
 loop((dt) => {
   hand.grip += ((hand.held === null ? 0 : 1) - hand.grip) * (1 - Math.exp(-dt / 0.08));
   const open = door(dt), now = moment(), mix = music.heard(), moves = music.playing && !calm();
-  lay(now);
+  set(now);
   flat *= Math.exp(-dt / 0.2);
   const wave = moves ? waves(now.t, mix, 1 - hand.grip * (1 - hand.x / width)) : new Float32Array(POINTS);
   lined?.draw({ uSheet: sheet, uWave: wave, uCell: (2 * cell) / Math.min(width, height), uFar: reach(mix), uSplit: open }, open * (1 - flat), dt);

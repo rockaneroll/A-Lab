@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mixes } from "../experiments/waveless/mixes.js";
 import { PHRASE, ROUND, SIXTEENTH, degree, last, plays } from "../experiments/waveless/score.js";
 import { take } from "../experiments/waveless/takes.js";
-import { CLEAR, MOST, POINTS, reach, standing, waves } from "../experiments/waveless/waves.js";
+import { CLEAR, MOST, POINTS, lasts, reach, standing, waves } from "../experiments/waveless/waves.js";
 
 const names = Object.keys(mixes), most = (wave) => wave.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
 /** Seconds spread over the whole round, never twice at the same place of a step. */
@@ -30,7 +30,7 @@ test("a kick bends the lines at once, and they lie straight again before the bar
 test("the page lies straight wherever no drum plays, and at the end of the last passage", () => {
   const drums = ["kick", "snare", "hat", "ride"];
   for (const mix of names) {
-    for (const t of moments) if (drums.every((player) => { const { since, hit } = last(player, t, mix); return !hit || since > 4 * SIXTEENTH; })) assert.equal(most(waves(t, mix)), 0, `${mix} at ${t}`);
+    for (const t of moments) if (drums.every((player) => { const { since, hit } = last(player, t, mix); return !hit || since > lasts(mix) * SIXTEENTH; })) assert.equal(most(waves(t, mix)), 0, `${mix} at ${t}`);
     for (let step = 330; step < 356; step++) assert.equal(most(waves(11 * PHRASE + step * SIXTEENTH, mix)), 0, `${mix}, step ${step}`);
   }
 });
