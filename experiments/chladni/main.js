@@ -1,8 +1,10 @@
 import "../../src/names.js";
 import { door } from "../../src/door.js";
 import { lines } from "../../src/lines.js";
+import { listen } from "../../src/listen.js";
 import { calm, loop } from "../../src/loop.js";
 import { fours, staff } from "../../src/staff.js";
+import { player } from "../waveless/player.js";
 import { knock, modes, scatter, shake, spread, weigh } from "./field.js";
 import { plate } from "./plate.glsl.js";
 
@@ -10,7 +12,7 @@ const [canvas, scale, bed] = document.querySelectorAll("canvas");
 const pitch = document.querySelector("#pitch");
 const readout = document.querySelector("output");
 const figure = document.querySelector("#mode");
-const sound = document.querySelector("#sound");
+const own = document.querySelector("#tone");
 
 const grains = scatter(matchMedia("(max-width: 600px)").matches ? 22000 : 46000);
 const CELLS = 176;
@@ -41,9 +43,17 @@ function tune() {
   tone?.frequency.setTargetAtTime(next.hz, audio.currentTime, 0.04);
 }
 
-sound.addEventListener("click", () => {
-  const on = sound.classList.toggle("on");
-  sound.textContent = on ? "Stop" : "Listen";
+// The plate is heard alone: while its own note sounds the band is silent, and then it plays on.
+const music = player("ambient"), { play, stop, begin, show } = listen(music, () => ring(false));
+const ringing = () => own.ariaPressed === "true";
+let waiting = false;
+function ring(on) {
+  if (on === ringing()) return;
+  own.ariaPressed = String(on);
+  if (on) {
+    waiting = !music.quiet;
+    stop();
+  } else if (waiting) play();
   if (!audio) {
     audio = new AudioContext();
     level = new GainNode(audio, { gain: 0 });
@@ -53,7 +63,9 @@ sound.addEventListener("click", () => {
   }
   audio.resume();
   level.gain.setTargetAtTime(on ? 0.07 : 0, audio.currentTime, 0.08);
-});
+}
+own.addEventListener("click", () => ring(!ringing()));
+addEventListener("pagehide", () => ring(false));
 
 const hand = { x: 0, y: 0, down: 0 };
 canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
@@ -71,15 +83,18 @@ pitch.addEventListener("input", tune);
 tune();
 for (let i = 0; i < 40; i++) shake(grains, mode.to);
 for (let i = 0; i < 30; i++) weigh(grains, sand.data, CELLS);
-if (view) loop((dt, time) => {
+begin();
+loop((dt, time) => {
+  show();
+  if (!view) return;
   shake(grains, mode.to);
   weigh(grains, sand.data, CELLS);
   mode.mix = calm() ? 1 : Math.min(1, mode.mix + dt * 1.6);
   hand.down *= Math.exp(-dt * 5);
-  const ringing = sound.classList.contains("on") && !calm();
+  const swing = calm() ? 0 : ringing() ? Math.sin(time * 21) : music.levels().kick;
   view.draw({
     uSand: sand, uFrom: triple(mode.from), uTo: triple(mode.to), uMix: mode.mix * mode.mix * (3 - 2 * mode.mix),
-    uHand: [hand.x, hand.y, hand.down], uSwing: 1 + (ringing ? 0.16 * Math.sin(time * 21) : 0),
+    uHand: [hand.x, hand.y, hand.down], uSwing: 1 + 0.16 * swing,
   }, door(dt), dt);
   engrave();
 });

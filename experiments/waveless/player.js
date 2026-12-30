@@ -6,11 +6,16 @@ import { pluck } from "./voices.js";
 
 const RATE = 48000;
 const GRAINS = 4; // loudness readings to a sixteenth
-const AHEAD = 1; // seconds of music kept ready
+/** Seconds of music kept ready, and how many sixteenths are made in one go. Behind other tabs a page is woken only once a second. */
+const stock = () => (document.hidden ? { ahead: 4, most: 64 } : { ahead: 1, most: 4 });
 const QUIET = { kick: 0, clap: 0, hat: 0, bass: 0, line: 0, loud: 0 };
 
+let only;
+/** The player of this visit. All pages share one, see walk.js; `mix` is who plays on it if nobody has played yet. */
+export const player = (mix) => globalThis.frameElement?.lab?.player(mix) ?? (only ??= create(mix));
+
 /** Streams the band into the speakers. */
-export function player() {
+function create(mix = "deep") {
   let audio, band, gate, level;
   let queue = []; // the sixteenths handed to the speakers and not yet heard to the end
   let next = 0, due = 0; // the first sixteenth not handed over yet, and the sample it begins with
@@ -18,6 +23,9 @@ export function player() {
   const notes = {};
   const tuneUp = () => (band ??= track(RATE));
   setTimeout(tuneUp, 50); // after the first frame, so the page shows at once
+  const tabs = new BroadcastChannel("band"); // of two tabs, the one that began last is heard
+  let began = 0;
+  tabs.onmessage = ({ data }) => { if (data > began) self.play(false); };
 
   function open() {
     if (navigator.audioSession) navigator.audioSession.type = "playback"; // sounds even with the iPhone's mute switch on
@@ -44,21 +52,25 @@ export function player() {
 
   /**
    * Keeps music ready, enough for a row of slow frames. A button takes back what has not begun, so it is heard no later
-   * for that. At most four sixteenths are made at a time, so that no frame has to wait for more.
+   * for that. While the page is seen, few sixteenths are made at a time, so that no frame has to wait for more.
    */
   function feed() {
     if (!self.playing) return;
     tuneUp(); // before the clock is read: the first time it takes as long as a sixteenth
     if (due / RATE < audio.currentTime + 0.01) due = Math.ceil((audio.currentTime + 0.1) * RATE);
-    for (let made = 0; made < 4 && due / RATE < audio.currentTime + AHEAD; made++) {
+    const { ahead, most } = stock();
+    for (let made = 0; made < most && due / RATE < audio.currentTime + ahead; made++) {
       const saved = band.save(), sides = band(self.mix), at = due / RATE;
-      queue.push({ n: next++, mix: self.mix, at, long: sides[0].length / RATE, saved, loud: loudness(sides), source: sound(sides, at) });
+      const source = sound(sides, at);
+      source.onended = feed; // behind other tabs a timer may sleep for a minute; what has been heard to its end still calls
+      queue.push({ n: next++, mix: self.mix, at, long: sides[0].length / RATE, saved, loud: loudness(sides), source });
       due += sides[0].length;
     }
     const now = ears();
     queue = queue.filter(({ at, long }) => at + 2 * long > now);
   }
   setInterval(feed, 60);
+  document.addEventListener("visibilitychange", feed);
 
   /**
    * Takes back every sixteenth that has not begun, so that a button is heard from the very next one. What another band
@@ -86,7 +98,9 @@ export function player() {
   const present = () => { const now = ears(); return queue.find(({ at, long }) => at <= now && now < at + long); };
 
   const self = {
-    mix: "deep",
+    mix,
+    /** Whether someone has said stop. */
+    quiet: false,
     /** Whether it can be heard. A browser may hold the sound back until someone presses something. */
     get playing() { return wanted && audio?.state === "running"; },
     /** When each letter was last called by hand, in seconds of music. */
@@ -113,10 +127,15 @@ export function player() {
       const turned = mix !== self.mix;
       wanted = on;
       self.mix = mix;
-      if (!audio) open();
-      if (!on) return void audio.suspend();
-      if (turned) rewind();
-      audio.resume().then(feed, () => {}); // held back, it answers late, never or with a no: ask again from a press
+      if (on && !audio) open();
+      if (turned && audio) rewind();
+      if (!on) return void audio?.suspend();
+      // Held back, it answers late, never or with a no: ask again from a press.
+      audio.resume().then(() => {
+        if (!self.playing) return;
+        tabs.postMessage(began = performance.timeOrigin + performance.now());
+        feed();
+      }, () => {});
       if (turned) feed();
     },
     /** The first sixteenth that has not begun. */

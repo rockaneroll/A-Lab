@@ -1,6 +1,7 @@
 // The home page: a letter written in notes, the band that reads it, and a window on every piece.
 import { player } from "../../experiments/waveless/player.js";
 import { door } from "../door.js";
+import { listen } from "../listen.js";
 import { calm, loop } from "../loop.js";
 import { experiments, site } from "../site.js";
 import { ear } from "./ear.js";
@@ -10,7 +11,7 @@ import { ink } from "./ink.js";
 import { score } from "./score.js";
 
 const $ = (selector) => document.querySelector(selector);
-const sheet = $("#sheet"), listen = $("#listen");
+const sheet = $("#sheet");
 $("#source").href = site.source;
 
 const windows = await Promise.all(experiments.map(async ({ slug, title, line }, i) => {
@@ -23,42 +24,25 @@ const windows = await Promise.all(experiments.map(async ({ slug, title, line }, 
 }));
 await document.fonts.load("800 40px Archivo").catch(() => {}); // the words are cut out of it
 
-const music = player(), hear = ear(music);
+const some = () => grow(Math.floor(Math.random() * 65536));
+const music = player(some().mix), hear = ear(music), { play, begin, show } = listen(music);
 const draw = ink(sheet.querySelector("canvas"));
 let gene, notes, ruled, spelled;
 
-/** A new sheet: another cut of the letter, another melody and another band. */
-function fresh(seed = Math.floor(Math.random() * 65536)) {
-  gene = grow(seed);
+/** Puts a sheet on the desk: a cut of the letter, and a melody. */
+function lay(sheet) {
+  gene = sheet;
   notes = score(gene);
   ruled = spelled = "";
-  $("#number").textContent = gene.mix[0].toUpperCase() + gene.mix.slice(1);
-  if (!quiet) play();
 }
-
-// The music is on from the start. A browser that wants a press first gets its music with the first press,
-// touch or key, wherever it lands. Once someone has said stop, nothing starts it but them.
-let quiet = false;
-function play() {
-  quiet = false;
-  if (!document.hidden) music.play(true, gene.mix);
+/** Another sheet, and with it another band. */
+function fresh() {
+  lay(some());
+  music.quiet ? music.play(false, gene.mix) : play(gene.mix);
 }
-function stop() {
-  quiet = true;
-  music.play(false);
-}
-const toggle = () => (music.playing ? stop() : play());
-for (const kind of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(kind, (event) => {
-  if (!quiet && !music.playing && event.key !== " " && !event.target.closest?.("#listen, a")) play();
-}, true);
-document.addEventListener("visibilitychange", () => { if (document.hidden) music.play(false); else if (!quiet) play(); });
-
-listen.addEventListener("click", toggle);
-$("#again").addEventListener("click", () => fresh());
+$("#again").addEventListener("click", fresh);
 addEventListener("keydown", (event) => {
-  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.key === " " && !event.target.closest("button, a")) event.preventDefault(), toggle();
-  else if (event.key === "n") fresh();
+  if (event.key === "n" && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey) fresh();
 });
 
 /** Rules as many staves as fit, and columns enough for the letter. */
@@ -95,11 +79,16 @@ function touch(event, press) {
 sheet.addEventListener("pointerdown", (event) => { if (!music.playing) play(); touch(event, true); });
 sheet.addEventListener("pointermove", (event) => touch(event, false));
 
-fresh();
-let told = 0;
+// The first sheet is the one the music belongs to. A band without a number belongs to none, and plays on over any.
+const number = parseInt(music.mix.split(" ")[1], 16);
+lay(Number.isNaN(number) ? some() : grow(number));
+begin();
+let told = 0, named;
 loop((dt, time) => {
   const heard = hear(), still = calm(), open = door(dt), playing = music.playing;
-  if (listen.classList.toggle("on", playing) !== (listen.textContent === "Stop")) listen.textContent = playing ? "Stop" : "Listen";
+  show();
+  $("#listen").classList.toggle("on", playing);
+  if (named !== music.mix) $("#number").textContent = (named = music.mix)[0].toUpperCase() + named.slice(1);
   rule();
   // While the band plays, every eighth bar is given to one of the pieces.
   const bar = heard.step >> 4, hand = pointed(), asked = hand < 0 && playing && bar % 8 === 7 ? (bar >> 3) % windows.length : hand;

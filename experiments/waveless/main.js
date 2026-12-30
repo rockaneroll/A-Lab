@@ -159,12 +159,12 @@ function engrave() {
   const mix = playing ? music.heard() : music.mix, at = playing && !calm() ? t / SIXTEENTH - first : null, { drums, tones } = bar(n, mix, at);
   write[0](drums, at);
   write[1](tones, at);
-  for (const b of buttons) if ((b.ariaPressed === "true") !== (playing && b.dataset.mix === music.mix)) b.ariaPressed = String(b.ariaPressed !== "true");
+  for (const b of buttons) if ((b.ariaPressed === "true") !== (playing && b.dataset.mix === music.mix.split(" ")[0])) b.ariaPressed = String(b.ariaPressed !== "true");
   show();
 }
 
 let flat = 0;
-const { play, stop, show } = listen(music, () => { if (!music.now()) flat = 1; }); // the first kick knocks the poster flat
+const { play, stop, begin, show } = listen(music, () => { if (!music.now()) flat = 1; }); // the first kick knocks the poster flat
 buttons.forEach((b) => b.addEventListener("click", () => (b.ariaPressed === "true" ? stop() : play(b.dataset.mix))));
 
 // Tap a letter to call it; drag to slide the filter, higher up for more bite. Arrow keys slide it too.
@@ -195,6 +195,7 @@ canvas.addEventListener("pointermove", ({ offsetX: x, offsetY: y }) => {
   if (hand.down && (hand.held || Math.hypot(x - hand.down.x, y - hand.down.y) > 8)) grab(x, y);
 });
 for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, release);
+addEventListener("pagehide", release); // the music goes on without this page
 
 addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -220,7 +221,7 @@ vec2 field(vec2 p) {
   return vec2(sea - 1.7 * uSide * max(deep, 0.0), mix(ground, weight, smoothstep(0.0, 0.1 * uReach, deep)));
 }`);
 let reading;
-play();
+begin();
 loop((dt, time) => {
   hand.grip += ((hand.held ? 1 : 0) - hand.grip) * (1 - Math.exp(-dt / 0.08));
   follow();
