@@ -1,5 +1,7 @@
-// The home page: a letter written in notes, the band that reads it, and a window on every piece.
+// The home page: a letter written in notes, the band that reads it, and a window on every piece. The page for
+// addresses that lead nowhere is the same page, with a word in place of the letter.
 import { player } from "../../experiments/waveless/player.js";
+import { word } from "../../experiments/waveless/preview.js";
 import { door } from "../door.js";
 import { listen } from "../listen.js";
 import { calm, loop } from "../loop.js";
@@ -12,11 +14,11 @@ import { score } from "./score.js";
 
 const $ = (selector) => document.querySelector(selector);
 const sheet = $("#sheet");
-$("#source").href = site.source;
+if ($("#source")) $("#source").href = site.source;
 
 const windows = await Promise.all(experiments.map(async ({ slug, title, line }, i) => {
   const item = document.createElement("li");
-  item.innerHTML = `<a><span class="number">${i + 1}</span><h2>${title}</h2><p class="line">${line}</p><span class="live"></span><div class="window"><canvas aria-hidden="true"></canvas></div></a>`;
+  item.innerHTML = `<a><span class="number">${i + 1}</span><h2>${title}</h2><p class="line">${line}</p><span class="live" aria-hidden="true"></span><div class="window"><canvas aria-hidden="true"></canvas></div></a>`;
   item.firstChild.href = `experiments/${slug}/index.html`;
   $("#specimens").append(item);
   const { preview } = await import(`../../experiments/${slug}/preview.js`), canvas = item.querySelector("canvas");
@@ -57,12 +59,15 @@ function rule() {
   [ruled, spelled] = [key, ""];
 }
 
+/** What the notes spell by themselves: the letter, or the word that the page has instead. */
+const own = () => (sheet.dataset.word ? cells(notes.grid, word(sheet.dataset.word, notes.grid)) : letter(notes.grid, gene));
+
 /** Lets the notes spell the piece that is asked for, or else the letter. Leaving the page, they are wiped. */
 function spell(asked) {
   const gone = document.body.classList.contains("leaving"), piece = windows[asked];
   const key = gone ? "gone" : piece?.shape ? `${asked} ${piece.shown?.() ?? ""}` : "letter";
   if (key === spelled) return;
-  const figure = gone ? () => -1 : key === "letter" ? letter(notes.grid, gene) : cells(notes.grid, piece.shape(notes.grid));
+  const figure = gone ? () => -1 : key === "letter" ? own() : cells(notes.grid, piece.shape(notes.grid));
   notes.spell(figure, calm() ? 0 : !spelled ? 1.1 : spelled[0] === key[0] ? 0.12 : 0.36);
   spelled = key;
 }

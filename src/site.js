@@ -1,6 +1,7 @@
 // The one file to edit when you make this lab your own.
 export const site = {
   source: "https://github.com/rockaneroll/A-Lab",
+  address: "https://alab.anthonyai.online/", // also in the head of every page, for the picture a shared link shows
 };
 
 // `slug` is the folder under experiments/. Its preview.js draws the small window on the home page.

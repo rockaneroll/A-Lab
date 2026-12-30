@@ -6,7 +6,7 @@ import { calm, loop } from "../../src/loop.js";
 import { staff } from "../../src/staff.js";
 import { STEPS, bar } from "./bar.js";
 import { dice } from "./dice.js";
-import { BARE, BOX, GAP, SOLID, TICK, jitter } from "./jitter.js";
+import { BARE, BOX, GAP, SOLID, TICK, jitter, traded } from "./jitter.js";
 import { player } from "./player.js";
 import { REACH, TALLER, WIDE, stamps } from "./relief.js";
 import { BAR, PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, count, lights, round, wet, wrap } from "./score.js";
@@ -90,11 +90,8 @@ function follow() {
 /** Trades the ground's colour for the lines', or gives both back. */
 function trade(on) {
   const { style } = document.documentElement;
-  for (const name of ["--ground", "--faint"]) style.removeProperty(name);
-  if (!on) return;
-  const { ground, faint } = page(canvas);
-  style.setProperty("--ground", faint);
-  style.setProperty("--faint", ground);
+  for (const name of ["--ground", "--faint", "--quiet"]) style.removeProperty(name);
+  if (on) for (const [name, color] of Object.entries(traded(page(canvas)))) style.setProperty(name, color);
 }
 
 // What the sheet holds: red is a letter's depth, green the weight of the lines inside it, from -1 (no lines) to 2,
