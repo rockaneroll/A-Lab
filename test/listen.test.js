@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listen } from "../src/listen.js";
 
-/** A page with a Listen button, and a player whose sound the browser holds back until `free`. */
-function page(free = true) {
+/** A page with a Listen button, and a player, its own or the one it is lent, whose sound the browser holds back until `free`. */
+function page(free = true, lent) {
   const button = Object.assign(new EventTarget(), { textContent: "Listen" }), window = new EventTarget(), asked = [];
   globalThis.document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => button });
   globalThis.addEventListener = window.addEventListener.bind(window);
-  const music = { on: false, get playing() { return this.on && free; }, play(on, mix) { this.on = on; asked.push(on ? (mix ?? "on") : "off"); } };
+  const music = lent ?? { on: false, get playing() { return this.on && free; }, play(on, mix) { this.on = on; asked.push(on ? (mix ?? "on") : "off"); } };
   const press = (kind, more = {}) => window.dispatchEvent(Object.assign(new Event(kind, { cancelable: true }), more));
   const hide = (hidden) => { document.hidden = hidden; document.dispatchEvent(new Event("visibilitychange")); };
   return { music, asked, press, hide, button, allow: () => { free = true; }, ...listen(music) };
@@ -50,11 +50,34 @@ test("after a stop only the button, Space or another band starts the music", () 
   assert.equal(music.playing, true);
 });
 
-test("a hidden tab is silent and plays again when it is back", () => {
-  const { music, hide, play } = page();
-  play();
-  hide(true);
-  assert.equal(music.playing, false);
-  hide(false);
-  assert.equal(music.playing, true);
+test("the music plays on behind another tab, and a page opened there waits until it is seen", () => {
+  const seen = page();
+  seen.begin();
+  seen.hide(true);
+  assert.equal(seen.music.playing, true);
+  seen.hide(false);
+  assert.deepEqual(seen.asked, ["on"], "coming back asks for nothing");
+
+  const behind = page();
+  behind.hide(true);
+  behind.play("dub");
+  assert.equal(behind.music.playing, false);
+  behind.hide(false);
+  assert.equal(behind.music.playing, true);
+});
+
+test("the next page neither breaks the music off nor starts what was stopped", () => {
+  const first = page();
+  first.play("dub");
+  const next = page(true, first.music);
+  next.hide(true);
+  next.begin();
+  assert.equal(next.music.playing, true, "even when it opens out of sight");
+  next.stop();
+  const last = page(true, first.music);
+  last.begin();
+  last.press("pointerdown");
+  assert.equal(last.music.playing, false);
+  last.button.dispatchEvent(new Event("click"));
+  assert.equal(last.music.playing, true);
 });

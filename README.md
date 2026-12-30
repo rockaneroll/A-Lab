@@ -12,7 +12,7 @@ Beside it stands its instrument panel. What the piece is set to, and what it mea
 
 |  | What bends the lines | What you can do |
 | :-- | :-- | :-- |
-| **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away, listen to the plate. |
+| **[Chladni](https://alab.anthonyai.online/experiments/chladni/index.html)** | A ringing plate. Sand settles where it is quiet and makes the lines heavy. | Change the pitch, sweep the sand away, sound the plate's own note. |
 | **[Marble](https://alab.anthonyai.online/experiments/marble/index.html)** | Water. The lines float on it like ink, and every kick pulls the comb. | Drop, comb, draw, save the sheet as SVG. |
 | **[Prism](https://alab.anthonyai.online/experiments/prism/index.html)** | Three pieces of glass, by Snell's law. Every snare knocks the light aside. | Move the glass, turn it, aim the light. |
 | **[Waveless](https://alab.anthonyai.online/experiments/waveless/index.html)** | Twelve passages of Marcus Aurelius, played by eight bands. Every letter is lent, played and given back. | Pick a band: deep, acid, dub, jungle, garage, electro, techno or ambient. Tap or type a letter, drag to filter. Space pauses, F fills the screen. |
@@ -60,7 +60,8 @@ src/names.js        the list of names on every piece
 src/style.css       the colours, the distances and the type
 src/panel.css       the page of a piece: title, window, instrument panel
 src/staff.js        notes on the staves of a panel
-src/listen.js       what starts and stops the music on a piece
+src/listen.js       what starts and stops the music
+src/walk.js         from page to page without a break in the music
 experiments/*/      one folder per piece: its page, its preview, its physics
 test/               the letter, the physics, the music and the links
 ```
@@ -70,7 +71,7 @@ python3 -m http.server 8000    # any static server will do
 npm run check                  # Node 22 or newer, nothing to install
 ```
 
-The music comes from `experiments/waveless`, synthesised as you listen. Home, Marble, Prism and Waveless play it; Chladni has only the tone of its plate. It starts with the page where the browser allows that, and with your first press where it does not. Stop, or Space, keeps it off until you leave the page.
+The music comes from `experiments/waveless`, synthesised as you listen. It starts with the page where the browser allows that, and with your first press where it does not. From then on it plays without a break, from page to page and behind other tabs, until Stop, or Space. With the lab open in two tabs, the one that began last is heard.
 
 Home, Chladni and Waveless need WebGL2, and say so without it. Marble and Prism use 2D canvas. With reduced motion switched on, pages open at once, the letter keeps its place, and the forms stand still until you touch them.
 

@@ -170,12 +170,10 @@ addEventListener("keydown", (e) => {
   const by = { ArrowLeft: 0.02, ArrowRight: -0.02 }[e.key];
   if (by && e.target === document.body) tilt(by);
 });
-const music = player(), hear = ear(music);
-music.mix = "acid";
-const { play, show } = listen(music);
+const music = player("acid"), hear = ear(music), { begin, show } = listen(music);
 
 resize();
-play();
+begin();
 let was = -1, knock = 0;
 loop((dt, time) => {
   const open = door(dt), { struck, clap } = hear(), before = knock;

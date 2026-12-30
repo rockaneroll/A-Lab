@@ -1,7 +1,9 @@
 import "../../src/names.js";
 import { door } from "../../src/door.js";
 import { lines } from "../../src/lines.js";
+import { listen } from "../../src/listen.js";
 import { loop } from "../../src/loop.js";
+import { player } from "../waveless/player.js";
 
 const canvas = document.querySelector("canvas"), readout = document.querySelector("output");
 const hand = { x: 0, y: 0 }, goal = { x: 0, y: 0 };
@@ -20,8 +22,14 @@ vec2 field(vec2 p) {
   return vec2(-1.3 * near, smoothstep(0.0, 0.1, near));
 }`);
 
+// The music goes on from page to page. music.levels() answers what is struck at this moment, should your lines follow it.
+const music = player(), { begin, show } = listen(music);
+begin();
+
 // dt is seconds since the last frame.
-if (view) loop((dt) => {
+loop((dt) => {
+  show();
+  if (!view) return;
   const ease = 1 - Math.exp(-dt * 6);
   hand.x += (goal.x - hand.x) * ease;
   hand.y += (goal.y - hand.y) * ease;

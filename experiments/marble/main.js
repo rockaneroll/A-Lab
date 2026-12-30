@@ -145,13 +145,11 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas);
 
-const music = player();
-music.mix = "dub";
-const { play, show } = listen(music);
+const music = player("dub"), { begin, show } = listen(music);
 
 let open = 0, held = 0, due = 0;
 resize();
-play();
+begin();
 loop((dt) => {
   if (open < 1) {
     open = Math.min(1, 2.5 * door(dt));
