@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found · A-Lab</title>
+  <meta name="description" content="No page of the lab has this address.">
+  <meta name="theme-color" content="#012169">
+  <!-- This page answers at any address, however deep. What it loads and links to starts from the lab's own folder: the
+       first part of the address under github.io, the root of a domain of its own. Written here, nothing is fetched
+       before that folder is known. -->
+  <script>
+    document.head.append(Object.assign(document.createElement("base"), {
+      href: location.hostname.endsWith(".github.io") ? `/${location.pathname.split("/")[1]}/` : "/",
+    }));
+    document.write(`
+      <link rel="icon" href="assets/icon.svg">
+      <link rel="apple-touch-icon" href="assets/touch.png">
+      <link rel="stylesheet" href="src/style.css">
+      <link rel="stylesheet" href="src/home/style.css">
+      <script type="module" src="src/home/main.js"><\/script>`);
+  </script>
+</head>
+<body>
+  <main>
+    <button id="sheet" type="button" data-word="404" aria-label="404, written in notes. Press it and move across it to play."><canvas aria-hidden="true"></canvas></button>
+    <header>
+      <h1>A-Lab</h1>
+      <div id="panel">
+        <button id="listen" type="button">Listen</button>
+        <p id="about">No page has this address.<br>These four have one, and so has the <a href="index.html">front page</a>.</p>
+        <button id="again" type="button"><b id="number"></b><br>Write another</button>
+      </div>
+    </header>
+    <ol id="specimens"></ol>
+  </main>
+</body>
+</html>

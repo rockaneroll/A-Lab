@@ -1,4 +1,5 @@
 // How the drums make the text jump and swap. All of it happens on one clock and at once: nothing glides.
+import { shade } from "../../src/lines.js";
 import { place, rests } from "./score.js";
 
 /** Seconds from one decision to the next. */
@@ -26,6 +27,9 @@ const quirks = [
   { bar: 0.1 }, { sign: true }, { style: BOX }, { style: BARE },
   { x: 0.5 }, { x: -0.5 }, { y: 0.5 }, { y: -0.5 },
 ];
+
+/** The colours once ground and lines have traded places. The ground is brighter then, so the quiet words are too. */
+export const traded = ({ ground, faint, quiet, ink }) => ({ "--ground": faint, "--faint": ground, "--quiet": shade(quiet, ink, 0.7) });
 
 /**
  * Feed it what the player's levels() say, once a tick; ask it where each letter is and how it looks.

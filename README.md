@@ -42,7 +42,7 @@ To let the notes spell it as well, give the preview a `shape()`: for any point o
 ## Make it your lab
 
 1. Press **Use this template** on GitHub.
-2. Edit `src/site.js`, and replace the name A-Lab in the HTML pages.
+2. Edit `src/site.js`, and replace the name A-Lab and the address in the HTML pages. The pictures that shared links show are in `assets/cards`.
 3. Choose the four blues and the few distances at the top of `src/style.css`. Everything follows them.
 4. Rewrite `letter()` in `src/home/figures.js` if your lab does not start with an A, and set how far one visit may differ from the next: the letter in `src/home/gene.js`, the music in `experiments/waveless/takes.js`. The bands themselves are in `experiments/waveless/mixes.js`.
 5. Delete `CNAME`, or put your own domain in it.
@@ -62,6 +62,7 @@ src/panel.css       the page of a piece: title, window, instrument panel
 src/staff.js        notes on the staves of a panel
 src/listen.js       what starts and stops the music
 src/walk.js         from page to page without a break in the music
+404.html            the page for addresses that lead nowhere
 experiments/*/      one folder per piece: its page, its preview, its physics
 test/               the letter, the physics, the music and the links
 ```

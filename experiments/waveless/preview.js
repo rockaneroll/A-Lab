@@ -30,6 +30,18 @@ function press(rows, w, h, { width, room, most, gap = 0 }) {
   return { width: page.width, height: page.height, cover: Float32Array.from({ length: data.length / 4 }, (_, i) => data[4 * i + 3] / 255) };
 }
 
+/** A word as a figure for the notes, over as many lines as it needs to be read. */
+export function word(letters, { width, height, columns, bands, band }) {
+  const least = Math.max(3, Math.floor(columns / 22));
+  const rows = Math.min(Math.ceil(letters.length / least), Math.floor(bands / 5)), many = Math.ceil(letters.length / rows);
+  const text = Array.from({ length: rows }, (_, r) => letters.slice(r * many, (r + 1) * many));
+  const half = press(text, width / 2, (height - 2 * band) / 2, { width: "semi-condensed", room: 0.94, most: 1.6, gap: rows > 1 ? band / 2 : 0 });
+  return (px, py) => {
+    const x = Math.floor(px / 2), y = Math.floor((py - band) / 2);
+    return x < half.width && y >= 0 && y < half.height && half.cover[y * half.width + x] > 0.5 ? 0 : -1;
+  };
+}
+
 export function preview(canvas) {
   const view = lines(canvas, field);
   let k = Math.floor(Math.random() * passages.length), i = 0, wait = 0, tide = 0, words = read(), pressed = "", picture;
@@ -53,16 +65,7 @@ export function preview(canvas) {
     },
     say: () => passages[k].source,
     shown: () => words[i],
-    /** The figure for the notes: the word itself, over as many lines as it needs to be read. */
-    shape({ width, height, columns, bands, band }) {
-      const word = words[i], least = Math.max(3, Math.floor(columns / 22));
-      const rows = Math.min(Math.ceil(word.length / least), Math.floor(bands / 5)), many = Math.ceil(word.length / rows);
-      const text = Array.from({ length: rows }, (_, r) => word.slice(r * many, (r + 1) * many));
-      const half = press(text, width / 2, (height - 2 * band) / 2, { width: "semi-condensed", room: 0.94, most: 1.6, gap: rows > 1 ? band / 2 : 0 });
-      return (px, py) => {
-        const x = Math.floor(px / 2), y = Math.floor((py - band) / 2);
-        return x < half.width && y >= 0 && y < half.height && half.cover[y * half.width + x] > 0.5 ? 0 : -1;
-      };
-    },
+    /** The figure for the notes: the word itself. */
+    shape: (grid) => word(words[i], grid),
   };
 }

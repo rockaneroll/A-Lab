@@ -18,10 +18,10 @@ export function shade(faint, ink, weight) {
 export const THIN = 0.13;
 export const FULL = 0.5;
 
-/** The line spacing in CSS pixels and the three colours, as style.css sets them for the page or for one element. */
+/** The line spacing in CSS pixels and the four colours, as style.css sets them for the page or for one element. */
 export function page(element = document.body) {
   const style = getComputedStyle(element), css = (name) => style.getPropertyValue(name).trim();
-  return { pitch: parseFloat(css("--pitch")), ground: css("--ground"), faint: css("--faint"), ink: css("--ink") };
+  return { pitch: parseFloat(css("--pitch")), ground: css("--ground"), faint: css("--faint"), quiet: css("--quiet"), ink: css("--ink") };
 }
 
 const vertex = `#version 300 es

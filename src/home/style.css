@@ -31,8 +31,8 @@ header { grid-area: 1 / 1; display: flex; flex-direction: column; justify-conten
 #again { padding: 0; background: none; color: var(--quiet); font-weight: inherit; text-align: left; }
 #again b, #again:hover { color: var(--ink); font-weight: 560; }
 #again:hover { font-weight: inherit; }
-#source { text-decoration: underline; text-underline-offset: 3px; color: var(--quiet); }
-#source:hover { color: var(--ink); }
+#about a { text-decoration: underline; text-underline-offset: 3px; color: var(--quiet); }
+#about a:hover { color: var(--ink); }
 
 #specimens { grid-area: 2 / 1; display: grid; grid-auto-rows: minmax(0, 1fr); }
 #specimens a { display: grid; height: 100%; grid-template: auto auto 1fr / calc(var(--edge) + 28px) 1fr var(--window); border-top: 1px solid var(--faint); }

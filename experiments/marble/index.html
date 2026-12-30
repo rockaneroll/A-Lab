@@ -6,14 +6,21 @@
   <title>Marble · A-Lab</title>
   <meta name="description" content="Lines on water, combed until they turn to pattern.">
   <meta name="theme-color" content="#012169">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Marble · A-Lab">
+  <meta property="og:description" content="Lines on water, combed until they turn to pattern.">
+  <meta property="og:url" content="https://alab.anthonyai.online/experiments/marble/">
+  <meta property="og:image" content="https://alab.anthonyai.online/assets/cards/marble.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../../assets/icon.svg">
+  <link rel="apple-touch-icon" href="../../assets/touch.png">
   <link rel="stylesheet" href="../../src/style.css">
   <link rel="stylesheet" href="../../src/panel.css">
   <style>.leaving .window canvas { opacity: 0; transition: opacity 0.4s; }</style>
   <style>
     /* Five in a row: the two solid ones share what the quiet ones leave, also while Listen turns to Stop. */
     .controls { flex-wrap: nowrap; }
-    .controls button:not(.aside) { flex: 1 1 0; min-width: 0; max-width: 88px; }
+    .controls button:not(.aside) { flex: 1 1 0; min-width: 0; max-width: 88px; padding: 0 8px; }
     #listen { min-width: 54px; text-align: left; }
   </style>
   <script type="module" src="main.js"></script>
