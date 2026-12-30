@@ -10,5 +10,5 @@ export const experiments = [
   { slug: "chladni", title: "Chladni", line: "Sand finds the quiet parts of a ringing plate.", glyph: "plate" },
   { slug: "marble", title: "Marble", line: "Lines on water, combed until they turn to pattern.", glyph: "flow" },
   { slug: "prism", title: "Prism", line: "One sheet of light, three pieces of glass.", glyph: "focus" },
-  { slug: "waveless", title: "Waveless", line: "The Meditations on a house beat.", glyph: "swell" },
+  { slug: "waveless", title: "Waveless", line: "The Meditations over breaks and bass.", glyph: "swell" },
 ];
