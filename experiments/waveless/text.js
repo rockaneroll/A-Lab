@@ -12,7 +12,7 @@ export const passages = [
   { source: "IX. 19", text: "All things are changing: and thou thyself art in continuous mutation" },
   { source: "X. 16", text: "No longer talk at all about the kind of man that a good man ought to be, but be such." },
   { source: "XI. 7", text: "there is not another condition of life so well suited for philosophizing as this in which thou now happenest to be" },
-  { source: "XII. 36", text: "Depart then satisfied, for he also who releases thee is satisfied." },
+  { source: "XII. 22", text: "thou wilt find calm, everything stable, and a waveless bay." },
 ];
 
 /**

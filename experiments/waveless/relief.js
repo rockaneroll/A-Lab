@@ -31,29 +31,33 @@ export const REACH = 0.16;
 const FINE = 1.5; // drawn this much larger, so that ridges are smooth
 
 /**
- * Letters as deep as they are thick. stamp(char, height) returns a canvas with a
- * letter that fills its cell and is `height` tall, in red: 0 a REACH outside the
- * outline, half on it, full a REACH inside.
+ * Letters as pictures. stamp(char, height) returns a canvas with a letter that fills its cell and is `height` tall, in
+ * red: 0 a REACH outside the outline, half on it, full a REACH inside. stamp(char, height, room) returns the ground it
+ * takes up when it stands, in blue: full inside, and less and less up to `room` pixels around it.
  */
 export function stamps(cell, font) {
-  const made = new Map(), width = Math.ceil(WIDE * cell * FINE);
-  return (char, height) => {
-    const key = char + height;
+  const made = new Map();
+  return (char, height, room = 0) => {
+    const key = `${char} ${height} ${room}`;
     if (made.has(key)) return made.get(key);
-    const canvas = Object.assign(document.createElement("canvas"), { width, height: Math.ceil((height + TALLER * cell) * FINE) });
+    const fine = room ? 0.5 : FINE; // the ground has no edges to show
+    const wide = room ? cell + 2 * room : WIDE * cell, high = height + (room ? 2 * room : TALLER * cell);
+    const canvas = Object.assign(document.createElement("canvas"), { width: Math.ceil(wide * fine), height: Math.ceil(high * fine) });
     const context = canvas.getContext("2d", { willReadFrequently: true });
     // Tall letters start from a narrow cut and flat ones from a wide cut, so that both keep their stems.
     const tall = height > cell;
-    context.font = font(tall ? "extra-condensed" : "extra-expanded", (height * FINE) / 0.69);
+    context.font = font(tall ? "extra-condensed" : "extra-expanded", (height * fine) / 0.69);
     context.textAlign = "center";
-    context.translate(width / 2, canvas.height / 2);
-    context.scale(Math.min(tall ? 1 : 1.8, (0.94 * cell * FINE) / context.measureText(char).width), 1);
-    context.fillText(char, 0, (height * FINE) / 2);
+    context.translate(canvas.width / 2, canvas.height / 2);
+    context.scale(Math.min(tall ? 1 : 1.8, (0.94 * cell * fine) / context.measureText(char).width), 1);
+    context.fillText(char, 0, (height * fine) / 2);
 
-    const image = context.getImageData(0, 0, width, canvas.height), { data } = image;
-    depth(Float32Array.from({ length: data.length / 4 }, (_, i) => data[4 * i + 3] / 255), width).forEach((deep, i) => {
-      data[4 * i] = 255 * (0.5 + deep / (2 * REACH * cell * FINE));
-      data[4 * i + 1] = data[4 * i + 2] = 0;
+    const image = context.getImageData(0, 0, canvas.width, canvas.height), { data } = image;
+    const far = depth(Float32Array.from({ length: data.length / 4 }, (_, i) => data[4 * i + 3] / 255), canvas.width);
+    data.fill(0);
+    far.forEach((deep, i) => {
+      if (room) data[4 * i + 2] = 255 * (1 + deep / (room * fine));
+      else data[4 * i] = 255 * (0.5 + deep / (2 * REACH * cell * fine));
       data[4 * i + 3] = 255;
     });
     context.putImageData(image, 0, 0);
