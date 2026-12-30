@@ -11,6 +11,7 @@ export function player(rounds) {
   let audio, band, gate, level, origin = 0;
   let queue = []; // the sixteenths handed to the speakers and not yet heard to the end
   let next = 0; // the first sixteenth not handed over yet
+  let wanted = false; // whether someone has asked for music
   const notes = {};
   const tuneUp = () => (band ??= track(RATE, rounds));
   setTimeout(tuneUp, 50); // after the first frame, so the page shows at once
@@ -65,7 +66,8 @@ export function player(rounds) {
 
   const self = {
     mix: "deep",
-    playing: false,
+    /** Whether it can be heard. A browser may hold the sound back until someone presses something. */
+    get playing() { return wanted && audio?.state === "running"; },
     /** When each letter was last called by hand, in seconds of music. */
     called: {},
     /** Seconds of music heard so far. */
@@ -84,18 +86,25 @@ export function player(rounds) {
     },
     play(on, mix = self.mix) {
       const turned = mix !== self.mix;
-      Object.assign(self, { playing: on, mix });
+      wanted = on;
+      self.mix = mix;
       if (!audio) open();
       if (!on) return void audio.suspend();
       if (turned) rewind();
-      audio.resume().then(feed);
+      audio.resume().then(feed, () => {}); // held back, it answers late, never or with a no: ask again from a press
       if (turned) feed();
     },
-    /** Plays a letter's own note on the next sixteenth, with three echoes. */
+    /** The first sixteenth that has not begun. */
+    next: () => Math.ceil((audio.currentTime - origin) / SIXTEENTH),
+    /** Plays a note, in semitones above A2, on sixteenth n, and then its echoes. */
+    pluck(semitones, n = self.next(), gain = 0.28, echoes = 3) {
+      const note = (notes[semitones] ??= pluck(RATE, semitones));
+      for (let i = 0; i <= echoes; i++) sound(note, start(n + i * 3), gain * 0.42 ** i);
+    },
+    /** Plays a letter's own note. */
     call(char) {
-      const n = Math.ceil((audio.currentTime - origin) / SIXTEENTH);
-      const note = (notes[char] ??= pluck(RATE, tune(char)));
-      for (let i = 0; i < 4; i++) sound(note, start(n + i * 3), 0.28 * 0.42 ** i);
+      const n = self.next();
+      self.pluck(tune(char), n);
       self.called[char] = n * SIXTEENTH;
     },
     /** Slides a low-pass filter over everything. `cut` runs from the lowest note to the highest, `bite` is its peak; both 0 to 1. */
