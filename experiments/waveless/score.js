@@ -110,7 +110,7 @@ export function compose(k, columns, heap, seed) {
       const cells = ways.map((way) => way[read]);
       Object.assign(letter, { cell: cells[0], cells, word: i, lands, dries: 0.86 + 0.14 * toss() });
       read++;
-      letter.leaves = step(320 + Math.floor(toss() * 44));
+      letter.leaves = step(k < passages.length - 1 ? 320 + Math.floor(toss() * 44) : 356 + Math.floor(toss() * 8)); // the last one stays
     });
   });
 
@@ -189,11 +189,11 @@ export function rests({ heap, cell, rest, lands, leaves }, t) {
   return t < leaves ? cell : (t >= leaves + FALL && rest) || null;
 }
 
-/** The same letter always sings the same note: two octaves of A minor pentatonic, ten letters to the lap. */
-export const tune = (char) => {
-  const i = (char.charCodeAt(0) - 65) % 10;
-  return 24 + [0, 3, 5, 7, 10][i % 5] + 12 * Math.floor(i / 5);
-};
+const number = (char) => char.charCodeAt(0) - 65;
+/** The note a letter is named after, in semitones above A. After G the names begin again: H, O and V are A as well. */
+export const degree = (char) => [0, 2, 3, 5, 7, 8, 10][number(char) % 7];
+/** The same letter always sings the same note: A minor, every second lap of seven letters an octave higher. */
+export const tune = (char) => 24 + degree(char) + 12 * (Math.floor(number(char) / 7) % 2);
 
 /** The fuller the page, the fuller the band: while a passage gathers, then once it holds. */
 const band = [
@@ -212,25 +212,26 @@ const band = [
   ["hat chord", "kick snare hat chord"], // the rain
 ].map((halves) => halves.map((names) => new Set(names.split(" "))));
 
+const DRUMS = new Set(["kick", "snare", "hat", "ride"]);
 /**
- * Is this player in, `t` seconds into the round? The bass holds back for two bars and the
- * kick for one before a passage lands, and both drums leave the last bar to the falling letters.
+ * Is this player in, `t` seconds into the round? The bass holds back for two bars before a passage lands and all drums
+ * for one, kick and snare leave the last bar to the falling letters, and nobody drums once the last passage has been held.
  */
 export function plays(name, t, mix) {
   const n = count(t), k = Math.min(passages.length, Math.floor(n / 384)), into = n - k * 384;
   if (name === "bass" && into >= 96 && into < 128) return false;
-  if (name === "kick" && into >= 112 && into < 128) return false;
+  if (DRUMS.has(name) && ((into >= 112 && into < 128) || (k === passages.length - 1 && into >= 320))) return false;
   if ((name === "kick" || name === "snare") && into >= 368) return false;
   return (mix && name === take(mix).lead) || band[k][into < (k < passages.length ? 128 : 64) ? 0 : 1].has(name);
 }
 
-/** Seconds since this player last struck, and how hard, looking back over one bar. `heeds` can leave strikes out. */
-function last(player, t, mix, heeds = () => true) {
+/** The sixteenth in which this player last struck, the seconds since, and how hard, looking `back` over one bar. `heeds` can leave strikes out. */
+export function last(player, t, mix, heeds = () => true, back = 16) {
   let n = count(t);
   if (step(n, mix) > t) n--;
-  for (let m = n; m > n - 16 && m >= 0; m--) {
+  for (let m = n; m > n - back && m >= 0; m--) {
     const hit = plays(player, m * SIXTEENTH, mix) ? strike(mix, player, m) : 0;
-    if (hit && heeds(m)) return { since: t - step(m, mix), hit };
+    if (hit && heeds(m)) return { n: m, since: t - step(m, mix), hit };
   }
   return { since: Infinity, hit: 0 };
 }
