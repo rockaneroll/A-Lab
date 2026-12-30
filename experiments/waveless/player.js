@@ -1,3 +1,4 @@
+import { soften } from "./effects.js";
 import { ROUND, SIXTEENTH, heard, tune } from "./score.js";
 import { track } from "./track.js";
 import { pluck } from "./voices.js";
@@ -6,14 +7,14 @@ const RATE = 48000; // a sixteenth is then a whole number of samples
 const GRAINS = 4; // loudness readings to a sixteenth
 const QUIET = { kick: 0, clap: 0, hat: 0, bass: 0, line: 0, loud: 0 };
 
-/** Streams the band into the speakers. `rounds` is the score, as track() takes it. */
-export function player(rounds) {
+/** Streams the band into the speakers. */
+export function player() {
   let audio, band, gate, level, origin = 0;
   let queue = []; // the sixteenths handed to the speakers and not yet heard to the end
   let next = 0; // the first sixteenth not handed over yet
   let wanted = false; // whether someone has asked for music
   const notes = {};
-  const tuneUp = () => (band ??= track(RATE, rounds));
+  const tuneUp = () => (band ??= track(RATE));
   setTimeout(tuneUp, 50); // after the first frame, so the page shows at once
 
   function open() {
@@ -21,7 +22,9 @@ export function player(rounds) {
     audio = new AudioContext({ sampleRate: RATE });
     gate = new BiquadFilterNode(audio, { type: "lowpass", frequency: RATE / 2, Q: 0 });
     level = new GainNode(audio);
-    gate.connect(level).connect(audio.destination);
+    // The band and a hand's notes on top of it can add up to more than a speaker takes. Rounded off, they never crackle.
+    const curve = Float32Array.from({ length: 4097 }, (_, i) => soften(i / 1024 - 2, 0.9, 1));
+    gate.connect(level).connect(new GainNode(audio, { gain: 0.5 })).connect(new WaveShaperNode(audio, { curve })).connect(audio.destination);
   }
 
   function sound([left, right], at, gain = 1) {
@@ -39,9 +42,10 @@ export function player(rounds) {
   /** Keeps a little music ready: enough for one slow frame, or for the sleepy timers of a hidden tab. */
   function feed() {
     if (!self.playing) return;
-    if (start(next) < audio.currentTime) origin = Math.ceil((audio.currentTime + 0.1) * RATE) / RATE - next * SIXTEENTH;
+    tuneUp(); // before the clock is read: the first time it takes as long as a sixteenth
+    if (start(next) < audio.currentTime + 0.01) origin = Math.ceil((audio.currentTime + 0.1) * RATE) / RATE - next * SIXTEENTH;
     while (start(next) < audio.currentTime + (document.hidden ? 2.5 : 0.35)) {
-      const saved = tuneUp().save(), sides = band(self.mix);
+      const saved = band.save(), sides = band(self.mix);
       queue.push({ n: next, mix: self.mix, saved, loud: loudness(sides), source: sound(sides, start(next)) });
       next++;
     }

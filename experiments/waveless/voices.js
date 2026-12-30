@@ -5,11 +5,9 @@ export const pitch = (semitones) => 110 * 2 ** (semitones / 12);
 
 const pair = (seconds, rate) => [0, 1].map(() => new Float32Array(Math.ceil(seconds * rate)));
 
-/** The next number of a hiss: any whole number in, another out. Divided by 2³¹ it is noise. */
-export const hiss = (s) => (Math.imul(s, 1664525) + 1013904223) | 0;
 export function noise(seed) {
   let s = seed;
-  return () => (s = hiss(s)) / 2147483648;
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) | 0) / 2147483648;
 }
 
 const fill = (out, rate, at) => {
@@ -99,26 +97,10 @@ export function hat(rate, { hz, ring, metal }) {
   return trim(air.map((side) => side.map((v, i) => v + bell[i] * metal)));
 }
 
-/** Two pebbles. */
-export const click = (rate) => {
-  const next = noise(9);
-  return fill(pair(0.09, rate), rate, (t) => 0.7 * Math.sin(TAU * 1830 * t) * Math.exp(-t / 0.007) + 0.5 * Math.sin(TAU * 690 * t) * Math.exp(-t / 0.011) + 0.3 * next() * Math.exp(-t / 0.0015));
-};
-
 /** A small struck stone: a sine, a partial at 2.76 that dies fast, and a knock. */
 export const pluck = (rate, semitones) => {
   const hz = pitch(semitones);
-  return fill(pair(0.5, rate), rate, (t) => Math.min(1, t / 0.001) * (Math.sin(TAU * hz * t + 0.9 * Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.018)) * Math.exp(-t / 0.11) + 0.18 * Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.03)));
-};
-
-/** The big stone that marks a finished sentence. */
-export const stone = (rate) => {
-  const partials = [[1, 1, 1.5], [1.51, 0.5, 1.1], [2.27, 0.42, 0.7], [2.94, 0.3, 0.45], [3.83, 0.22, 0.25], [5.07, 0.15, 0.14], [6.61, 0.1, 0.07]];
-  return fill(pair(3.5, rate), rate, (t, c) => {
-    let v = 0;
-    partials.forEach(([ratio, level, fall], i) => { v += level * (1 + (c ? 1 : -1) * ((i % 3) - 1) * 0.4) * Math.sin(TAU * pitch(19) * 2 * ratio * t) * Math.exp(-t / fall); });
-    return v * Math.min(1, t / 0.0008) * Math.min(1, (3.5 - t) / 0.5);
-  });
+  return fill(pair(0.5, rate), rate, (t) => Math.min(1, t / 0.001, (0.5 - t) / 0.1) * (Math.sin(TAU * hz * t + 0.9 * Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.018)) * Math.exp(-t / 0.11) + 0.18 * Math.sin(TAU * hz * 2.76 * t) * Math.exp(-t / 0.03)));
 };
 
 /** A chord struck on keys: bright for `edge` seconds, then dull, and gone after `fall`. A little apart on the two sides. */

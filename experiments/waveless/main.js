@@ -17,7 +17,7 @@ const buttons = [...document.querySelectorAll("[data-mix]")];
 
 let columns = 20, cell, stamp, views, rounds = [];
 const score = (n) => (rounds[n] ??= round(columns, n));
-const music = player(score), shake = jitter(dice(1));
+const music = player(), shake = jitter(dice(1));
 
 const STACK = 0.42, LINE = 1.16; // cells from layer to layer in the heap, and at least from row to row on the page
 

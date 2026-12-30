@@ -72,3 +72,9 @@ export function reverb({ lines, at, low, smears, turn }, input, out, was, mix) {
     out[1][i] += (low[1] + low[3] + low[5] + low[7]) * level;
   }
 }
+
+/** Leaves everything up to `from` as it is, and rounds off what is louder so that it never passes `to`. */
+export function soften(v, from, to) {
+  const over = Math.abs(v) - from, room = to - from;
+  return over <= 0 ? v : Math.sign(v) * (from + room * Math.tanh(over / room));
+}
