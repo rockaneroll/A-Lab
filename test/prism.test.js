@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bend, index, trace } from "../experiments/prism/optics.js";
+import { band, bend, index, trace } from "../experiments/prism/optics.js";
 
 function polygon(sides, r) {
   return Array.from({ length: sides }, (_, i) => {
@@ -57,4 +57,17 @@ test("a lens crosses parallel rays, and rays always stop", () => {
 test("glass that bends nothing leaves every ray straight", () => {
   const glasses = [{ x: 0, y: 0, r: 50 }, { x: 160, y: 20, turn: 0.4, corners: polygon(3, 70) }];
   for (const y of [-40, -10, 0, 25]) for (const [, at] of trace(-300, y, 1, 0, 1, glasses).path) close(at, y);
+});
+
+test("the light lets all of the band through from above, its low end from the right and its high end from the left", () => {
+  assert.deepEqual(band(0), [1, 0, 0]);
+  let last = [1, 0];
+  for (let slant = 0.1; slant <= 1; slant += 0.1) {
+    const [cut, bite, none] = band(-slant), [open, peak, low] = band(slant);
+    assert.ok(cut < last[0] && low > last[1], "further aside there is always less of it");
+    assert.deepEqual([none, open], [0, 1]);
+    for (const share of [cut, bite, peak, low]) assert.ok(share > 0 && share <= 1);
+    last = [cut, low];
+  }
+  assert.ok(60 * 250 ** last[0] < 300 && 40 * 45 ** last[1] > 1500, "at the far ends nobody can miss it");
 });
