@@ -23,6 +23,7 @@ h1 { font-size: var(--lab); }
   background: none;
   touch-action: pan-y;
 }
+canvas { touch-action: inherit; } /* a finger that comes down on a picture can still scroll the page */
 #sheet:focus-visible { outline: 0; } /* the notes show where the keyboard is */
 
 /* What the sheet is and what can be done with it, over its four bars, in the height of the staff that is left out. */

@@ -14,12 +14,16 @@ let only;
 /** The player of this visit. All pages share one, see walk.js; `mix` is who plays on it if nobody has played yet. */
 export const player = (mix) => globalThis.frameElement?.lab?.player(mix) ?? (only ??= create(mix));
 
+/** A moment of silence, to find out whether a browser lets sound begin before anyone has pressed anything. */
+const SILENCE = "data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
 /** Streams the band into the speakers. */
 function create(mix = "deep") {
-  let audio, band, gate, level;
+  let audio, band, floor, gate, level;
   let queue = []; // the sixteenths handed to the speakers and not yet heard to the end
   let next = 0, due = 0; // the first sixteenth not handed over yet, and the sample it begins with
   let wanted = false; // whether someone has asked for music
+  let free = false; // whether it may begin without a press
   const notes = {};
   const tuneUp = () => (band ??= track(RATE));
   setTimeout(tuneUp, 50); // after the first frame, so the page shows at once
@@ -31,10 +35,11 @@ function create(mix = "deep") {
     if (navigator.audioSession) navigator.audioSession.type = "playback"; // sounds even with the iPhone's mute switch on
     audio = new AudioContext({ sampleRate: RATE });
     gate = new BiquadFilterNode(audio, { type: "lowpass", frequency: RATE / 2, Q: 0 });
+    floor = new BiquadFilterNode(audio, { type: "highpass", frequency: 10, Q: 0 });
     level = new GainNode(audio);
     // The band and a hand's notes on top of it can add up to more than a speaker takes. Rounded off, they never crackle.
     const curve = Float32Array.from({ length: 4097 }, (_, i) => soften(i / 1024 - 2, 0.9, 1));
-    gate.connect(level).connect(new GainNode(audio, { gain: 0.5 })).connect(new WaveShaperNode(audio, { curve })).connect(audio.destination);
+    floor.connect(gate).connect(level).connect(new GainNode(audio, { gain: 0.5 })).connect(new WaveShaperNode(audio, { curve })).connect(audio.destination);
   }
 
   function sound([left, right], at, gain = 1) {
@@ -42,7 +47,7 @@ function create(mix = "deep") {
     buffer.copyToChannel(left, 0);
     buffer.copyToChannel(right, 1);
     const source = new AudioBufferSourceNode(audio, { buffer });
-    source.connect(new GainNode(audio, { gain })).connect(gate);
+    source.connect(new GainNode(audio, { gain })).connect(floor);
     source.start(at);
     return source;
   }
@@ -127,7 +132,11 @@ function create(mix = "deep") {
       const turned = mix !== self.mix;
       wanted = on;
       self.mix = mix;
-      if (on && !audio) open();
+      if (on && !audio) {
+        // Speakers opened before a press make a browser complain in its console. So silence goes ahead, and the band follows where that may play.
+        if (navigator.userActivation?.hasBeenActive === false && !free) return void new Audio(SILENCE).play().then(() => { free = true; if (wanted && !audio) self.play(true); }, () => {});
+        open();
+      }
       if (turned && audio) rewind();
       if (!on) return void audio?.suspend();
       // Held back, it answers late, never or with a no: ask again from a press.
@@ -141,21 +150,30 @@ function create(mix = "deep") {
     /** The first sixteenth that has not begun. */
     next: () => queue.find(({ at }) => at >= audio.currentTime)?.n ?? next,
     /** Plays a note, in semitones above A2 and moved to the key of the band, on sixteenth n, and then its echoes. */
-    pluck(semitones, n = self.next(), gain = 0.28, echoes = 3) {
+    pluck(semitones, n = audio && self.next(), gain = 0.28, echoes = 3) {
+      if (!audio) return;
       const height = semitones + take(self.mix).key, note = (notes[height] ??= pluck(RATE, height));
       for (let i = 0; i <= echoes; i++) sound(note, start(n + i * 3), gain * 0.42 ** i);
     },
     /** Plays a letter's own note. */
     call(char) {
+      if (!audio) return;
       const n = self.next();
       self.pluck(tune(char), n);
       self.called[char] = n * SIXTEENTH;
     },
-    /** Slides a low-pass filter over everything. `cut` runs from the lowest note to the highest, `bite` is its peak; both 0 to 1. */
-    filter(cut, bite) {
-      gate.frequency.setTargetAtTime(cut >= 1 ? RATE / 2 : 60 * 250 ** cut, audio.currentTime, 0.03);
-      gate.Q.setTargetAtTime(12 * bite, audio.currentTime, 0.03);
-      level.gain.setTargetAtTime(10 ** (-0.54 * bite), audio.currentTime, 0.03);
+    /**
+     * Slides a low-pass filter over everything. `cut` runs from the lowest note to the highest, `bite` is its peak; both 0
+     * to 1. `low` slides a second one up from below, which takes away the low notes. 1, 0 and 0 let all of it through.
+     */
+    filter(cut, bite, low = 0) {
+      if (!audio) return;
+      const now = audio.currentTime, open = cut >= 1;
+      gate.frequency.setTargetAtTime(open ? RATE / 2 : 60 * 250 ** cut, now, 0.03);
+      gate.Q.setTargetAtTime(open ? 0 : 12 * bite, now, 0.03);
+      floor.frequency.setTargetAtTime(low ? 40 * 45 ** low : 10, now, 0.03);
+      floor.Q.setTargetAtTime(low ? 12 * bite : 0, now, 0.03);
+      level.gain.setTargetAtTime(10 ** (0.25 * low - 0.54 * bite), now, 0.03); // the low notes are the loud ones
     },
   };
   return self;
