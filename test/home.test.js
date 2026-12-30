@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mixes } from "../experiments/waveless/mixes.js";
+import { ear } from "../src/home/ear.js";
+import { BAR, HEAD, STEM, lay, marks, ways, write } from "../src/home/engrave.js";
+import { cells, letter, span } from "../src/home/figures.js";
+import { dice, grow } from "../src/home/gene.js";
+import { score } from "../src/home/score.js";
+
+const seeds = Array.from({ length: 60 }, (_, i) => i * 1093);
+const paper = (gene, bands, band = 40) => {
+  const columns = 4 * Math.ceil((span(bands - 2, gene) + 8) / 4), column = band * 0.21;
+  return { width: columns * column, height: bands * band, columns, bands, column, band };
+};
+const quiet = { kick: 0, clap: 0, hat: 0, bass: 0, line: 0, loud: 0, struck: {}, playing: false, step: 0 };
+const at = (step, struck = {}) => ({ ...quiet, playing: true, step, struck, ...Object.fromEntries(Object.keys(struck).map((name) => [name, 1])) });
+const picture = ({ list }) => [...list.data.subarray(0, list.count * 7)].map((v) => +v.toFixed(3));
+const kinds = ({ list }, kind) => Array.from({ length: list.count }, (_, i) => list.data.subarray(i * 7, i * 7 + 7)).filter((mark) => mark[4] === kind);
+
+/** A sheet on which the letter has been written and has come to rest. */
+function written(seed, bands = 18) {
+  const gene = grow(seed), notes = score(gene, dice(seed)), grid = paper(gene, bands);
+  notes.rule(grid);
+  notes.spell(letter(grid, gene), 0);
+  for (let i = 0; i < 4; i++) notes.update(1 / 30, quiet, false);
+  return { gene, grid, notes };
+}
+
+test("the letter is its own mirror image, both legs weigh the same and it grows by one group a staff", () => {
+  for (const seed of seeds) for (const bands of [10, 13, 18, 24]) {
+    const gene = grow(seed), grid = paper(gene, bands), figure = letter(grid, gene), weigh = [0, 0];
+    const rows = Array.from({ length: bands }, (_, r) => Array.from({ length: grid.columns }, (_, c) => figure(c, r)));
+    let last = 0;
+    for (const row of rows) {
+      assert.deepEqual(row.map((part) => part >= 0), row.map((part) => part >= 0).reverse());
+      for (const part of row) if (part === 0 || part === 1) weigh[part]++;
+      const wide = row.findLastIndex((part) => part >= 0) - row.findIndex((part) => part >= 0) + 1;
+      if (row.some((part) => part >= 0)) { assert.ok(!last || wide === last + 4); last = wide; }
+    }
+    assert.equal(weigh[0], weigh[1]);
+    assert.ok(lay(grid, figure).every((group, i, all) => !group || all.filter((other) => other === group).length === 4), "only whole groups of four");
+  }
+});
+
+test("a letter that does not fit leaves staves empty rather than run off the paper", () => {
+  const gene = grow(7), grid = { ...paper(gene, 24), columns: 72 }, figure = letter(grid, gene);
+  const rows = Array.from({ length: 24 }, (_, r) => Array.from({ length: 72 }, (_, c) => figure(c, r) >= 0));
+  assert.ok(rows.every((row) => !row[0] && !row[71]));
+  assert.ok(rows.filter((row) => row.some(Boolean)).length > 10);
+});
+
+test("at rest every head of a staff lies on one line, and the notes stand as far from the left as from the right", () => {
+  for (const seed of seeds) {
+    const { grid, notes } = written(seed), heads = kinds(notes, HEAD), rows = Map.groupBy(heads, ([, y]) => Math.floor(y / grid.band));
+    assert.equal(rows.size, grid.bands - 2);
+    for (const row of rows.values()) {
+      assert.equal(new Set(row.map(([, y]) => y)).size, 1);
+      const x = row.map(([x]) => x).sort((a, b) => a - b);
+      x.forEach((left, i) => assert.ok(Math.abs(left + x.at(-1 - i) - grid.width) < 0.01));
+    }
+  }
+});
+
+test("sound puts the notes out of place, and in the silence after it they all go home", () => {
+  for (const seed of seeds.slice(0, 4)) {
+    const { notes } = written(seed), rest = picture(notes);
+    let moved = 0;
+    for (let n = 0; n < 64; n++) {
+      notes.update(1 / 60, at(n, n % 4 ? { hat: true } : n % 8 ? { clap: true } : { kick: true, bass: true }), false);
+      moved += picture(notes).join() !== rest.join();
+    }
+    assert.ok(moved > 60);
+    for (let i = 0; i < 400; i++) notes.update(1 / 60, quiet, false);
+    assert.deepEqual(picture(notes), rest);
+  }
+});
+
+test("nothing jumps for someone who asks for less motion", () => {
+  const { notes } = written(5), rest = picture(notes);
+  for (let n = 0; n < 32; n++) notes.update(1 / 30, at(n, { kick: true, clap: true, bass: true }), true);
+  assert.deepEqual(picture(notes), rest);
+});
+
+test("the page is read from the top, a staff to a bar, in A minor pentatonic", () => {
+  for (const seed of seeds) {
+    const { gene, grid, notes } = written(seed), bar = (r) => Array.from({ length: 16 }, (_, i) => notes.read(16 * r + i));
+    assert.ok(bar(0).every((note) => note === null) && bar(grid.bands - 1).every((note) => note === null), "the first and the last staff are empty");
+    const sung = bar(1).filter((note) => note !== null);
+    assert.equal(sung.length, gene.beams === 2 ? 8 : 12);
+    for (const note of sung) assert.ok([0, 3, 5, 7, 10].includes(note % 12) && note >= 12 && note <= 43);
+    assert.deepEqual(bar(grid.bands + 1), bar(1));
+  }
+});
+
+test("a press answers with the note under it and rewrites the groups around it for a while", () => {
+  const { grid, notes } = written(3), rest = picture(notes), [x, y] = kinds(notes, HEAD)[40];
+  assert.equal(notes.touch(2, 2, true), null);
+  assert.ok(notes.touch(x, y, true) >= 12);
+  assert.equal(notes.touch(x, y, false), null, "a note that still rings is not struck again by passing over it");
+  notes.update(1 / 60, quiet, false);
+  assert.notDeepEqual(picture(notes), rest);
+  for (let i = 0; i < 400; i++) notes.update(1 / 60, quiet, false);
+  assert.deepEqual(picture(notes), rest);
+  assert.ok(grid.columns > 0);
+});
+
+test("whatever way a group is written, it stays on its own staff", () => {
+  const measures = { y0: 80, y1: 120, space: 5, column: 8.4 }, notes = (rise) => [0, 1, 2, 3].map((i) => ({ x: 20 + i * 8.4, rise: rise * (i / 3), lit: 0 }));
+  for (const way of ways) for (const beams of [2, 3]) for (const rise of [0, 0.4, 1]) for (const load of [0, 1]) {
+    const list = marks();
+    write(list, way, notes(rise), { ...measures, beams, load });
+    assert.ok(list.count > 0, way);
+    for (let i = 0; i < list.count; i++) {
+      const [, y0, , y1, kind, width] = list.data.subarray(i * 7, i * 7 + 7);
+      const half = kind === BAR ? width / 2 : 0, [top, foot] = kind === BAR || kind === STEM ? [Math.min(y0, y1) - half, Math.max(y0, y1) + half] : [y0, y0];
+      assert.ok(top >= 80 && foot <= 121, `${way}: ${top} to ${foot}`);
+    }
+  }
+});
+
+test("a shape given in pixels fills the cells it covers and keeps off the edge", () => {
+  const grid = { columns: 20, bands: 10, column: 8, band: 40 }, figure = cells(grid, (x) => (x < 80 ? 0 : 1));
+  assert.equal(figure(0, 5), -1);
+  assert.equal(figure(5, 0), -1);
+  assert.equal(figure(19, 5), -1);
+  assert.equal(figure(9, 5), 0);
+  assert.equal(figure(10, 5), 1);
+});
+
+test("notes are beamed in fours and none stands alone", () => {
+  const row = (text) => lay({ columns: text.length, bands: 1 }, (c) => (text[c] === "x" ? 0 : -1)).map((group) => group?.from ?? ".").join("");
+  assert.equal(row("xxxxxxxx.x.xx"), "00004444...bb".replace("bb", "1111"));
+  assert.equal(row("xxxxx...."), "00000....");
+});
+
+test("a sheet is the same for the same number and differs from the next", () => {
+  assert.deepEqual(grow(99), grow(99));
+  assert.notDeepEqual(grow(99), grow(100));
+  const played = new Set(seeds.map((seed) => grow(seed).mix));
+  assert.deepEqual([...played].sort(), Object.keys(mixes).sort());
+});
+
+test("the ear hears a strike once, when a level rises", () => {
+  const levels = [{ kick: 0, hat: 0 }, { kick: 1, hat: 0 }, { kick: 0.6, hat: 0.5 }, { kick: 0.2, hat: 0.2 }, { kick: 0.9, hat: 0.1 }];
+  let i = 0;
+  const hear = ear({ levels: () => levels[i], now: () => i * 0.08625, playing: true });
+  const heard = levels.map((_, k) => { i = k; return hear(); });
+  assert.deepEqual(heard.map(({ struck }) => struck.kick), [false, true, false, false, true]);
+  assert.deepEqual(heard.map(({ struck }) => struck.hat), [false, false, true, false, false]);
+  assert.deepEqual(heard.map(({ step }) => step), [0, 1, 2, 3, 4]);
+});

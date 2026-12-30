@@ -1,8 +1,5 @@
-// Full-screen fragment shader on a canvas. Returns null when WebGL2 is missing.
-export function shaderCanvas(canvas, vertex, fragment) {
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
-  if (!gl) return null;
-
+/** Compiles two shaders and takes them into use. Returns null, and says why, when they do not fit. */
+export function build(gl, vertex, fragment) {
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
     const shader = gl.createShader(type);
@@ -17,6 +14,16 @@ export function shaderCanvas(canvas, vertex, fragment) {
     return null;
   }
   gl.useProgram(program);
+  return program;
+}
+
+/** Full-screen fragment shader on a canvas. Returns null when WebGL2 is missing. */
+export function shaderCanvas(canvas, vertex, fragment) {
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+  if (!gl) return null;
+
+  const program = build(gl, vertex, fragment);
+  if (!program) return null;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
@@ -26,11 +33,12 @@ export function shaderCanvas(canvas, vertex, fragment) {
   for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
     const { name, type } = gl.getActiveUniform(program, i);
     const at = gl.getUniformLocation(program, name);
-    uniforms[name] = type === gl.SAMPLER_2D ? picture() : {
+    uniforms[name.replace("[0]", "")] = type === gl.SAMPLER_2D ? picture() : {
       [gl.INT]: (v) => gl.uniform1i(at, v),
       [gl.FLOAT]: (v) => gl.uniform1f(at, v),
       [gl.FLOAT_VEC2]: (v) => gl.uniform2fv(at, v),
       [gl.FLOAT_VEC3]: (v) => gl.uniform3fv(at, v),
+      [gl.FLOAT_VEC4]: (v) => gl.uniform4fv(at, v),
     }[type];
   }
 
