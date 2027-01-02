@@ -35,6 +35,7 @@ export const title = (mix) => mix[0].toUpperCase() + mix.slice(1);
 const KEYS = ["A", "B flat", "B", "C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat"];
 /** What the band makes of a sheet: its key, in words, and how many beats it plays in a minute. */
 export function reading(mix) {
-  const { key, sixteenth } = take(mix);
-  return { key: `${KEYS[((key % 12) + 12) % 12]} minor`, pace: Math.round(15 / sixteenth) };
+  const { key, sixteenth, major } = take(mix), home = key + (major ? 3 : 0); // the same seven notes, heard from the third of them
+  const name = KEYS[((home % 12) + 12) % 12];
+  return { key: major ? `${name.replace("C sharp", "D flat")} major` : `${name} minor`, pace: Math.round(15 / sixteenth) };
 }

@@ -31,7 +31,7 @@ const ways = {
   ambient: { ...deep, span: 0.02, far: 0.4, run: 11, fade: 0.8, rise: 2, snare: 0.4, teeth: [2, 5] }, // breathes in and out
   acid: { ...deep, far: 0.21, snare: 0.55, sway: 0.11 }, // never still: the lines swing with the filter of the saw
   jungle: { ...deep, far: 0.22, run: 3, snare: 0.9, teeth: [5, 15], slices: 7 }, // chopped like its breaks
-  garage: { ...deep, span: 0.062, far: 0.25, run: 2.5, teeth: [8, 20] }, // short and light
+  garage: { ...deep, span: 0.062, far: 0.21, run: 2.5, teeth: [8, 20] }, // short and light
   electro: { ...deep, span: 0.035, far: 0.3, run: 5, stairs: 22 }, // a machine: it knows steps, not curves
 };
 const way = (mix) => ways[take(mix).name];

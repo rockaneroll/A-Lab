@@ -219,6 +219,7 @@ const DRUMS = new Set(["kick", "snare", "hat", "ride"]);
  */
 export function plays(name, t, mix) {
   const n = count(t), k = Math.min(passages.length, Math.floor(n / 384)), into = n - k * 384;
+  if (name === "bass" && mix && take(mix).hand) return true; // one hand plays it together with the tune
   if (name === "bass" && into >= 96 && into < 128) return false;
   if (DRUMS.has(name) && ((into >= 112 && into < 128) || (k === passages.length - 1 && into >= 320))) return false;
   if ((name === "kick" || name === "snare") && into >= 368) return false;

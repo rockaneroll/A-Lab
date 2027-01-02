@@ -9,7 +9,7 @@ export const take = (name) => mixes[name] ?? (takes[name] ??= vary(mixes[name.sp
 
 /** The harmony at sixteenth n. It turns an eighth before the bar does. */
 export const chordAt = (n, name) => over(take(name).harmony, n);
-const over = (harmony, n) => harmony[Math.floor((n + 2) / 16) % 8];
+const over = (harmony, n) => { const now = harmony[Math.floor((n + 2) / 16) % 8]; return ((n + 2) % 16 >= 8 && now.turn) || now; };
 
 /** How hard a player strikes at sixteenth n, 0 to 1. The band, the letters and the page all ask here. */
 export const strike = (name, player, n) => { const part = take(name)[player]; return part[n % part.length]?.hit ?? 0; };
@@ -45,7 +45,13 @@ function vary(band, seed) {
   // chords it moves with the bass. Elsewhere a note that would grate gives way to the nearest one that does not.
   const pitches = [...new Set(band.line.filter(Boolean).map(({ note }) => note))], order = pitches.map((note) => [toss(), note]).sort(([a], [b]) => a - b);
   const swap = new Map(pitches.map((note, i) => [note, order[i][1]])), turn = some([0, 4, 6, 8, 12]);
-  const line = longer(band.line, whole(band.line.length, 128)).map((_, n, { length }) => band.line[(n + turn) % length % band.line.length]);
+  let line = longer(band.line, whole(band.line.length, 128)).map((_, n, { length }) => band.line[(n + turn) % length % band.line.length]);
+  // Under a hand it stays the tune it is: whole bars of it come in another order, each over the chord it was made for.
+  if (band.hand) {
+    swap.forEach((_, note) => swap.set(note, note));
+    const bars = Array.from({ length: band.line.length / 16 }, (_, k) => 16 * k), root = (from, n) => over(from, n).root;
+    line = bars.flatMap((n) => { const from = some(bars.filter((m) => root(written, m) === root(harmony, n))); return band.line.slice(from, from + 16); });
+  }
   let sung = 0;
   const tune = line.map((step, n) => {
     if (!step) return null;
@@ -70,7 +76,7 @@ function vary(band, seed) {
   const pace = 0.97 + 0.06 * toss(), tilt = 2 ** (toss() - 0.5);
   return {
     ...band, harmony, bass, line: tune, kick, snare, hat,
-    key: band.key + some([-2, -1, 0, 1, 2, 3]),
+    key: band.key + some(band.hand?.keys ?? [-2, -1, 0, 1, 2, 3]),
     sixteenth: Math.round(48000 * band.sixteenth * pace) / 48000,
     desk: { ...desk, low: desk.low * tilt, high: desk.high * tilt, gap: some([2, 3, 3, 4]) },
   };

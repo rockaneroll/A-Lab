@@ -179,6 +179,26 @@ test("a button can be pressed at any moment: the band goes back to that sixteent
   }
 });
 
+test("a band with a hand leaves out no note of its bass and its tune, keeps them low and short, and is never quite on the beat", () => {
+  for (const mix of ["garage", "garage 3F2A", "garage B071"]) {
+    const play = track(rate), { bass, line, key } = take(mix), size = long(mix), struck = [];
+    for (let n = 0; n < 384; n++) {
+      play(mix);
+      for (const { name, at } of play.save().voices) { // the ones that began in this sixteenth
+        if (name.startsWith("organ") && at <= size) struck.push([...name.split(" ").at(-1).split(",").map(Number), n + 1 - at / size]);
+      }
+    }
+    const notes = struck.filter(([, held]) => held !== 28).sort((a, b) => a[2] - b[2]); // without those that only slip into another
+    const has = (player, part, n) => (plays(player, n * SIXTEENTH, mix) && part[n % part.length]?.hit ? part[n % part.length].note : null);
+    const written = Array.from({ length: 384 }, (_, n) => [n, has("bass", bass, n) ?? has("line", line, n)]).filter(([, note]) => note !== null);
+    assert.ok(written.length > 100, mix);
+    assert.deepEqual(notes.slice(0, written.length).map(([note]) => note), written.map(([, note]) => note + key), `${mix}: every note, in order`);
+    for (const [note, held] of struck) assert.ok(55 * 2 ** (note / 12) < 120 && held < 180, `${mix}: ${note} held for ${held}`);
+    const late = written.map(([n], i) => 1000 * (notes[i][2] - n) * take(mix).sixteenth), loose = Math.sqrt(mean(centred(late.filter((_, i) => written[i][0] % 2 === 0)).map((v) => v * v)));
+    assert.ok(loose > 5 && loose < 15 && Math.max(...late.map(Math.abs)) < 70, `${mix}: ${loose.toFixed(1)} ms off the beat`);
+  }
+});
+
 test("the five players are read off the music: up at a strike, down until the next, never more than 1", () => {
   for (const mix in mixes) {
     const peaks = {};
