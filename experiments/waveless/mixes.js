@@ -1,7 +1,7 @@
 // The eight buttons. Each is a band of its own: how fast it goes, when it strikes, what it plays, how it sounds and the room it stands in.
 
-/** A rhythm, one sign to a sixteenth: a digit is how hard it strikes, a dot rests. */
-const beat = (...bars) => [...bars.join("")].map((sign) => (sign === "." ? null : { hit: sign / 9 }));
+/** A rhythm, one sign to a sixteenth: a digit is how hard it strikes, a dot rests, and b is the heel of the hand on a lower drum. */
+const beat = (...bars) => [...bars.join("")].map((sign) => (sign === "." ? null : sign === "b" ? { hit: 0.5, low: true } : { hit: sign / 9 }));
 
 /** A loop of `length` sixteenths from [start, note, how long, how hard, slides into the next]. Notes are semitones from A2. */
 function notes(length, list) {
@@ -14,6 +14,19 @@ function notes(length, list) {
 
 /** A bass that does the same over every root: `bar` gets a root and the number of its bar, and lists the notes of that bar. */
 const under = (harmony, bar) => notes(128, harmony.flatMap(({ root }, k) => bar(root, k).map(([at, ...note]) => [16 * k + at, ...note])));
+
+/**
+ * A tune as a hand plays it, a text to each bar with "sixteenth:note" for every note. After it may stand ' leaned on,
+ * , barely touched, ^ crushed in from just below, or ~ left ringing in the echo.
+ */
+const sung = (...bars) => {
+  const steps = Array(16 * bars.length).fill(null);
+  bars.forEach((bar, k) => bar.split(" ").forEach((word) => {
+    const [, at, note, marks] = word.match(/^(\d+):(-?\d+)(.*)$/), has = (mark) => marks.includes(mark);
+    steps[16 * k + +at] = { note: +note, hit: has("'") ? 1 : has(",") ? 0.4 : 0.83, ...(has("^") && { crushed: true }), ...(has("~") && { thrown: true }) };
+  }));
+  return steps;
+};
 
 /** A chord: a root for the bass and four voices above it. */
 const chord = (root, ...voices) => ({ root, voices });
@@ -28,11 +41,8 @@ const night = [
   chord(-12, 3, 10, 14, 19), chord(-12, 3, 10, 14, 19), chord(-16, 0, 7, 15, 19), chord(-16, 0, 7, 15, 19),
   chord(-12, 3, 10, 14, 19), chord(-12, 3, 10, 14, 19), chord(-14, 5, 10, 14, 17), chord(-17, 5, 10, 14, 19),
 ];
-/** Close and warm, another one in every bar. */
-const close = [
-  chord(-16, 7, 12, 15, 22), chord(-17, 10, 14, 17, 22), chord(-12, 7, 10, 15, 24), chord(-12, 7, 10, 15, 24),
-  chord(-16, 7, 12, 15, 22), chord(-17, 10, 14, 17, 22), chord(-7, 8, 12, 15, 19), chord(-17, 10, 14, 17, 22),
-];
+/** The ground walks down and comes round while two of the voices stay. The last of four turns halfway. */
+const walk = [0, 1].flatMap(() => [chord(-4, 12, 15, 19, 22), chord(-5, 10, 15, 19, 22), chord(0, 7, 12, 15, 22), { ...chord(-2, 10, 15, 17, 22), turn: chord(-2, 10, 14, 17, 22) }]);
 /** Three blocks. */
 const blocks = [
   chord(-12, 12, 15, 19, 24), chord(-12, 12, 15, 19, 24), chord(-12, 12, 15, 19, 24), chord(-12, 12, 15, 19, 24),
@@ -54,6 +64,11 @@ const slow = [
  * `push` how hard the drums are driven, `swell` how slowly a bass note sets in and `fall` how soon it fades,
  * `twin` a second bass a hair above the first, `seconds` how long the room rings, and `gap` the sixteenths
  * between two echoes. The line is an `acid` saw, a `solo` voice or struck like a `bell`.
+ *
+ * A band with a `hand` is not a machine: no stroke of it falls quite where it is written or as hard, and its bass and its
+ * line are one instrument, an `organ` low down, struck and let go. `late` is how far that hand swings, and `keys` are the
+ * steps its sheets may move it by, for higher up it would be another instrument. It has a `rim` beside the snare and a `top`
+ * that rings with the chords, and a chord may `turn` into another halfway through its bar. In its kit, `by` names the maker of a sound.
  */
 export const mixes = {
   // A two-step break, a sub that hardly lets go, and wide pads that dip for the kick.
@@ -161,31 +176,56 @@ export const mixes = {
       low: 600, high: 3800, pump: 0.25, room: 0.12, seconds: 1.3, echo: 0.35, back: 0.4, gap: 3, throw: 0,
     },
   },
-  // Two steps with a limp: every second sixteenth drags, the kick skips the third beat, and the bass talks in short words.
+  // Played by hand: one organ for the bass and the tune, whose small phrase stays where it is while the ground walks under it.
   garage: {
-    sixteenth: 0.1135, late: 0.26, key: -2, harmony: close,
-    lead: "chord",
-    kick: beat("9......6..8.....", "9.....6......8.."),
-    snare: beat("....9.......9..3", "....9..3....9.3."),
-    hat: beat("..85..86.58..5.8", "..85.58..58.5.86"),
-    ride: beat("................"),
-    chord: beat("...8..7.......7.", "...8.....7..6..."),
-    bass: under(close, (root, bar) => (bar % 2
-      ? [[0, root, 2], [3, root + 12, 1, 0.8], [6, root, 1], [9, root, 1, 0.8], [11, root + 7, 1, 0.8, true], [12, root + 12, 1], [13, root, 1]]
-      : [[0, root, 3], [5, root, 1, 0.8], [7, root + 12, 1], [10, root, 2], [13, root + 7, 1, 0.9]])),
-    line: notes(64, [[2, 24, 1], [5, 22, 1, 0.7], [7, 19, 2], [23, 22, 1], [25, 24, 1, 0.7], [27, 26, 2], [34, 24, 1], [37, 19, 1, 0.7], [39, 22, 2], [55, 19, 1], [58, 17, 1, 0.7], [61, 19, 2]]),
+    sixteenth: 5455 / 48000, late: 0.3, key: 3, major: true, harmony: walk,
+    lead: "line", hand: { late: 0.18, keys: [-3, -2, -1, 0, 1] },
+    kick: beat(
+      "9.........8.....", "9......6..8.....", "9.........8.....", "9.....5...8....4", "9.........8.....", "9......6..8.....", "9.........8..5..", "9......6........",
+      "9.........8.....", "9......6..8.....", "9..5......8.....", "9.........8....4", "9.........8.....", "9......6..8..5..", "9.........8.....", "9......6..7.....",
+    ),
+    snare: beat(
+      "....8.......9...", "....8.......8...", "....9.......8...", "....8.......9..4", "....8.......9...", "....9.......8...", "....8.......9...", "....8...........",
+      "....8.......9...", "....9.......8...", "....8.......9...", "....8.......8.5.", "....9.......9...", "....8.......8...", "....8.......9...", "....8.....4.7.56",
+    ),
+    rim: beat(".......3.2.....4", ".2.......4......", ".......3.......3", ".........4.3....", ".......3.2.....4", ".2.......3.....2", ".......4.2......", ".........3......"),
+    hat: beat(
+      "..5...6...5...64", "..6..35...6...5.", "..5...6...5..36.", "..6...5...6.....", "..5...6...5...64", "..6...5.3.6...5.", "..5..36...5...6.", "..6...5.........",
+      "..7...7.2.4...77", "..7..76...4...6.", "..6...7...4..76.", "..7...6...4...7.", "..7...7.2.4...77", "..7...6...4..77.", "..6..77...4...6.", "..7...6...4.....",
+    ),
+    ride: beat(
+      ...Array(8).fill("................"),
+      "...3..5b....4.5b", "...3..5.....4bb.", "...4..5b....3.6b", "......5b..4.b...", "...3..5b....4.5b", ".3.4..5.....4bb.", "...3..6b....4.5b", "......5b..5.b...",
+    ),
+    chord: notes(256, [ // laid down and held, then touched once more
+      [0, 9], [11, 2], [16, 9], [28, 2], [32, 9], [43, 2], [48, 9], [57, 5], [64, 9], [75, 2], [80, 9], [92, 2], [96, 9], [107, 2], [112, 9], [121, 5],
+      [128, 14], [144, 14], [160, 14], [176, 9], [185, 5], [192, 9], [203, 2], [208, 9], [220, 2], [224, 9], [235, 2], [240, 9], [249, 5],
+    ].map(([at, long]) => [at, 0, long, long > 5 ? 0.85 : 0.6])),
+    top: notes(64, [[2, 34, 1], [11, 27, 1, 0.9], [18, 34, 1], [21, 27, 1, 0.6], [27, 27, 1, 0.85], [34, 34, 1], [43, 27, 1, 0.9], [50, 34, 1], [53, 27, 1, 0.6], [59, 34, 1, 0.85]]),
+    bass: under(walk, (root) => [[0, root, 1, 0.83]]),
+    line: sung(
+      "3:7' 6:7' 7:5 10:7' 13:3", "3:7' 6:7' 7:5 10:7' 13:3", "3:7' 6:7' 7:5 10:7' 13:3", "3:5' 6:5' 7:3 10:5' 13:2~",
+      "3:7' 6:7' 7:5 9:5, 10:7' 13:3", "3:7' 6:7' 7:5 10:7' 13:3 14:3,", "2:7, 3:7' 6:7' 7:5 10:7' 13:3", "3:5' 6:5' 7:7 10:8' 13:7'~",
+      "3:7' 6:7' 10:3", "3:7' 6:7' 7:5 10:3~", "3:7' 6:7' 10:3 13:5,", "3:5' 6:5' 7:3 10:2 13:-2, 14:0,",
+      "3:7' 6:7' 7:5 10:7' 13:3", "3:7' 5:7, 6:7' 7:5 10:7' 13:3", "3:7'^ 6:7' 7:5 10:7' 13:3", "3:5' 6:5' 7:7 10:8' 13:7 14:5,",
+    ),
     kit: {
-      kick: { from: 180, to: 62, drop: 0.012, ring: 0.075, click: 0.3, push: 1.8 },
-      snare: { hz: 330, skin: 0.6, ring: 0.025, bright: 2600, snap: 0.035, wires: 3, air: 0.3, hands: 2 },
-      hat: { hz: 8600, ring: 0.022, metal: 0.1 },
-      ride: { hz: 8000, ring: 0.1, metal: 0.1 },
-      keys: { bright: [1, 1, 0.3, 0.8, 0.15, 0.4, 0.08, 0.4], dull: [1, 0.9, 0.1, 0.4], edge: 0.06, fall: 0.12 },
-      bell: { ratio: 2, bend: 2.2, edge: 0.05, fall: 0.13 },
+      kick: { from: 77, to: 49, drop: 0.015, knock: 340, hold: 0.105, cut: 0.018, click: 0.35, push: 3.5 },
+      snare: { by: "clap", hz: 1350, tail: 0.044, dark: 7700, push: 1.8 },
+      rim: { by: "clap", hz: 990, tail: 0.016, dark: 4200, push: 1.3 },
+      hat: { by: "tick", hz: 7250, ring: 0.067, dark: 12000, long: 0.18 },
+      tip: { by: "tick", hz: 7250, ring: 0.014, dark: 10800 },
+      shake: { by: "tick", hz: 5750, ring: 0.02, dark: 10500, soft: 0.007 },
+      ride: { by: "palm", hz: 281, slap: 0.4, ring: 0.06 },
+      palm: { by: "palm", hz: 187, slap: 0.12, ring: 0.11 },
+      organ: { pipes: [[1, 0, 8, 0.011], [2, -2.2, 44, 0.02], [3, -1.9, 42, 0.02], [6, 3, 58, 0.012]] },
+      keys: { by: "tines", bright: 0.68, fall: 0.55 },
+      top: { by: "tines", bright: 0.66, fall: 0.55 },
     },
-    over: [1, 0.8, 0.5, 0.35, 0.3, 0.12, 0.15],
+    over: [1],
     desk: {
-      kick: 0.5, snare: 0.4, hat: 0.3, ride: 0, push: 1.3, bass: 0.4, fall: 0.22, pad: 0, keys: 1.15, bell: 0.36,
-      low: 900, high: 3600, pump: 0.3, room: 0.1, seconds: 0.7, echo: 0.3, back: 0.3, gap: 3, throw: 0.1,
+      kick: 0.52, snare: 0.313, rim: 0.28, hat: 0.2, shake: 0.059, ride: 0.134, palm: 0.145, push: 2.15, bass: 0, organ: 0.79, fall: 0.2, pad: 0, keys: 0.122, top: 0.043, fill: 0, crash: 0,
+      low: 1400, high: 7000, pump: 0.3, room: 0.34, seconds: 1.4, echo: 0.34, back: 0.52, gap: 3, throw: 1,
     },
   },
   // Machines: a kick that booms, hats like a clock, a square bass in octaves and a melody that never breathes.

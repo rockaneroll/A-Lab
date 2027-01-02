@@ -37,14 +37,18 @@ export function saw(phase, d) {
   return 2 * phase - 1 - corner;
 }
 
-/** A sine that falls from `from` + `to` hertz to `to`, with a click on the front. `push` makes it heard on a phone. */
-export function kick(rate, { from, to, drop, ring, click, push }) {
+/**
+ * A sine that falls from `from` + `to` hertz to `to`, with a click on the front. `push` makes it heard on a phone. It rings
+ * out after `ring`, or stands level for `hold` seconds and is cut off within `cut`. `knock` is how much higher it starts.
+ */
+export function kick(rate, { from, to, drop, ring, hold, cut, knock = 0, click, push }) {
   let angle = 0;
-  const mono = new Float32Array(Math.ceil(ring * 2.6 * rate)), next = noise(3);
+  const mono = new Float32Array(Math.ceil((cut ? hold + cut + 0.01 : ring * 2.6) * rate)), next = noise(3);
+  const shape = (t) => (!cut ? Math.exp(-((t / ring) ** 2)) : (1 - 0.18 * Math.min(1, t / hold)) * (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, (t - hold) / cut)))));
   for (let i = 0; i < mono.length; i++) {
     const t = i / rate;
-    angle += (TAU * (to + from * Math.exp(-t / drop))) / rate;
-    const body = Math.sin(angle) * Math.min(1, t / 0.0008) * Math.exp(-((t / ring) ** 2));
+    angle += (TAU * (to + from * Math.exp(-t / drop) + knock * Math.exp(-t / 0.0035))) / rate;
+    const body = Math.sin(angle) * Math.min(1, t / 0.0008) * shape(t);
     mono[i] = Math.tanh(push * body) + click * next() * Math.exp(-t / 0.002);
   }
   return trim([mono, mono]);
@@ -95,6 +99,103 @@ export function hat(rate, { hz, ring, metal }) {
     return low * Math.exp(-i / rate / (ring * 0.8));
   });
   return trim(air.map((side) => side.map((v, i) => v + bell[i] * metal)));
+}
+
+/** A filter of the second order: lets through what is below `hz`, what is above it, or what is around it. */
+function pass(what, hz, q, rate) {
+  const turn = (TAU * Math.min(hz, 0.45 * rate)) / rate, c = Math.cos(turn), a = Math.sin(turn) / (2 * q);
+  const [b0, b1, b2] = { below: [(1 - c) / 2, 1 - c, (1 - c) / 2], above: [(1 + c) / 2, -1 - c, (1 + c) / 2], around: [a, 0, -a] }[what].map((v) => v / (1 + a));
+  const a1 = (-2 * c) / (1 + a), a2 = (1 - a) / (1 + a);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x) => {
+    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    return y;
+  };
+}
+
+// What hands strike comes in several takes, each a little off the others, so that no two in a row are the same.
+const off = (take) => { const next = noise(take * 7919 + 11); for (let i = 0; i < 9; i++) next(); return (value, by) => value * (1 + by * next()); };
+
+/** Hands that meet in three quick bursts, and the room's answer, gone after `tail`. */
+export function clap(rate, [take], { hz, tail, dark, push }) {
+  const near = off(take), ring = near(tail, 0.14), [tone, top] = [near(hz, 0.05), near(dark, 0.08)], out = pair(ring * 5 + 0.03, rate);
+  out.forEach((side, c) => {
+    const own = noise(91 + c * 77), both = noise(17), filters = [pass("around", tone, 0.55, rate), pass("above", 480, 0.7, rate), pass("below", top, 0.7, rate)];
+    for (let i = 0; i < side.length; i++) {
+      const t = i / rate, last = t - 0.0118;
+      const loud = last >= 0 ? 0.8 * Math.exp(-last / ring) + 0.4 * Math.exp(-last / 0.006) : 0.9 * Math.exp(-(t >= 0.0052 ? t - 0.0052 : t) / 0.003);
+      side[i] = Math.tanh(push * filters.reduce((v, filter) => filter(v), (0.65 * both() + 0.5 * own()) * loud));
+    }
+  });
+  return trim(out);
+}
+
+/** A stroke of air between `hz` and `dark`: a hat, or with a `soft` front the grains in a shaker. Shut after `long`. */
+export function tick(rate, [take], { hz, ring, dark, soft = 0.0003, long = ring * 6 }) {
+  const near = off(take), [low, high, gone] = [near(hz, 0.05), near(dark, 0.06), near(ring, 0.12)], out = pair(long, rate);
+  out.forEach((side, c) => {
+    const next = noise(take * 977 + 300 + c), above = pass("above", low, 0.8, rate), below = pass("below", high, 0.7, rate);
+    for (let i = 0; i < side.length; i++) {
+      const t = i / rate;
+      side[i] = 1.4 * below(above(next())) * Math.min(1, t / soft, (long - t) / 0.005) * Math.exp(-t / gone);
+    }
+  });
+  return out;
+}
+
+/** A palm on a skin tuned to `hz`. `slap` is how much of it is the palm and how little the note. */
+export function palm(rate, [take], { hz, slap, ring }) {
+  const tone = off(take)(hz, 0.015), next = noise(take * 311 + 9), around = pass("around", 1500, 0.8, rate), mono = new Float32Array(Math.ceil(ring * 5 * rate));
+  let angle = 0;
+  for (let i = 0; i < mono.length; i++) {
+    const t = i / rate;
+    angle += (TAU * tone * (1 + 0.12 * Math.exp(-t / 0.012))) / rate;
+    const note = Math.sin(angle) * Math.exp(-t / ring) + 0.3 * Math.sin(1.59 * angle) * Math.exp(-t / ring / 0.35);
+    mono[i] = 0.7 * Math.min(1, t / 0.0008) * ((1 - slap) * note + (0.4 + 2.4 * slap) * around(next()) * Math.exp(-t / 0.011));
+  }
+  return [mono, mono];
+}
+
+/**
+ * One key of an organ, struck and let go after `held` thousandths of a second. Each of its `pipes` says how many times the
+ * lowest it swings, how loud it is, how much of that it loses in a second, both in dB, and how soon it stops. The lowest
+ * stands an octave under the written note. The highest, as loud as any, goes first, and with it the edge of the sound.
+ */
+export function organ(rate, [note, held], { pipes }) {
+  const hz = pitch(note) / 2, long = held / 1000, mono = new Float32Array(Math.ceil((long + 0.13) * rate)), loud = (db) => 10 ** (db / 20), next = noise(note * 131 + held);
+  const set = pipes.map(([turns, level, loss, stop]) => ({ turns, level: loud(level), loss: (loss * Math.LN10) / 20, stop, set: turns === 1 ? 0.006 : 0.003 }));
+  const top = pipes.at(-1)[0];
+  let a = 0, b = 0, c = 0;
+  for (let i = 0; i < mono.length; i++) {
+    const t = i / rate, past = Math.max(0, t - long);
+    let v = 0;
+    for (const { turns, level, loss, stop, set: on } of set) {
+      const angle = TAU * turns * hz * t, front = t < on ? 0.5 - 0.5 * Math.cos((Math.PI * t) / on) : 1;
+      let wave = Math.sin(angle);
+      if (turns === top) { const edge = Math.exp(-5.2 * t - 57 * past); wave += edge * (0.0447 * Math.sin(3 * angle + 0.5) + 0.0056 * edge * Math.sin(5 * angle)); }
+      if (turns === 3) wave += 0.0224 * Math.sin(3 * angle);
+      v += level * Math.exp(-loss * t - (past / stop) ** 1.3) * front * wave;
+    }
+    a += (next() - a) * 0.1; c += (a - c) * 0.1; b += (c - b) * 0.05; // the contact under the key
+    mono[i] = 0.22 * (v + 0.36 * (c - b) * Math.min(1, t / 0.0005) * Math.exp(-t / 0.005));
+  }
+  return [mono, mono];
+}
+
+/** Struck bars of metal, from left to right, one finger after the other, damped after `held` thousandths of a second. `bright` at the strike, soft after. */
+export function tines(rate, struck, { bright, fall }) {
+  const notes = struck.slice(0, -1), long = struck.at(-1) / 1000, out = pair(long + 0.55, rate), fingers = [0.9, 0.8, 0.85, 1];
+  notes.forEach((note, k) => {
+    const hz = pitch(note) * (1 + 0.0011 * Math.sin(note * 12.9 + k)), from = Math.round(k * 0.007 * rate), side = notes.length > 1 ? k * 0.18 - 0.27 : 0;
+    for (let i = from; i < out[0].length; i++) {
+      const t = (i - from) / rate, angle = TAU * hz * t, loud = Math.min(1, t / 0.004) * Math.exp(-t / fall - Math.max(0, t - long) / 0.09);
+      const v = fingers[k] * loud * (Math.sin(angle + bright * Math.exp(-t / 0.2) * Math.sin(angle)) + 0.12 * Math.sin(2.001 * angle) + 0.055 * Math.exp(-t / 0.05) * Math.sin(7.02 * angle));
+      out[0][i] += v * Math.min(1, 1 - side);
+      out[1][i] += v * Math.min(1, 1 + side);
+    }
+  });
+  return out;
 }
 
 /** A small struck stone: a sine, a partial at 2.76 that dies fast, and a knock. */

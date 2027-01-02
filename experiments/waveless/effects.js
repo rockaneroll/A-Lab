@@ -11,6 +11,23 @@ export function lowpass(m, v, f, damp) {
   return m[0];
 }
 
+/** A second copy that drifts against the first, the other way round in the other ear, so that one voice has a width. */
+export const wheel = (rate) => ({ reel: new Float32Array(Math.ceil(0.01 * rate)), at: 0, turn: 0.077 });
+export function chorus(wheel, input, out, rate) {
+  const { reel } = wheel, { length } = reel;
+  for (let i = 0; i < input.length; i++) {
+    const v = input[i], swing = 4 * Math.abs(((wheel.turn + 0.75) % 1) - 0.5) - 1;
+    reel[wheel.at] = v;
+    for (let c = 0; c < 2; c++) {
+      const back = (0.00417 + (c ? -0.00394 : 0.00394) * swing) * rate, j = Math.floor(back);
+      const a = reel[(wheel.at + length - j) % length], b = reel[(wheel.at + length - j - 1) % length];
+      out[c][i] = v + 0.98 * (a + (b - a) * (back - j));
+    }
+    wheel.at = (wheel.at + 1) % length;
+    wheel.turn = (wheel.turn + 0.298 / rate) % 1;
+  }
+}
+
 const blank = (seconds, rate) => new Float32Array(Math.round(seconds * rate));
 
 /** A loop of tape, long enough for four sixteenths of the slowest band. */

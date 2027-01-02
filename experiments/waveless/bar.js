@@ -37,12 +37,12 @@ export function bar(n, mix, at = null) {
   hits("kick").forEach((hit, i) => hit && square(drums, i, 0, hit));
 
   // The bass has a square for every sixteenth it holds, a chord two, its lowest voice and its highest. The line
-  // goes over them in round notes, an octave up when it would run into the bass.
-  const { bass, line } = take(mix), note = (part, i) => part[(first + i) % part.length];
+  // goes over them in round notes, an octave up when it would run into the bass: note by note, or all of it where a hand plays one tune.
+  const { bass, line, hand } = take(mix), note = (part, i) => part[(first + i) % part.length];
   for (let i = 0; i < STEPS; i++) {
     if (note(bass, i) && plays("bass", (first + i) * SIXTEENTH, mix)) square(tones, i, rise(note(bass, i).note), note(bass, i).hit);
   }
   hits("chord").forEach((hit, i) => hit && [0, 3].forEach((voice) => square(tones, i, rise(chordAt(first + i, mix).voices[voice]), hit)));
-  beamed(tones, "beamed", hits("line"), (i) => rise(note(line, i).note + (note(line, i).note < LOW + 24 ? 12 : 0)));
+  beamed(tones, "beamed", hits("line"), (i) => rise(note(line, i).note + (hand || note(line, i).note < LOW + 24 ? 12 : 0)));
   return { drums, tones };
 }

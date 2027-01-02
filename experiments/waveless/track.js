@@ -1,12 +1,14 @@
-import { echo, lowpass, reverb, room, soften, tape, tuned } from "./effects.js";
+import { dice } from "./dice.js";
+import { chorus, echo, lowpass, reverb, room, soften, tape, tuned, wheel } from "./effects.js";
+import { draw, slip } from "./hand.js";
 import { mixes } from "./mixes.js";
 import { PHRASE, RAIN, ROUND, SIXTEENTH, STRIKE, count, open, plays } from "./score.js";
 import { chordAt, strike, take } from "./takes.js";
-import { bell, hat, keys, kick, pitch, read, saw, snare, wave } from "./voices.js";
+import { bell, clap, hat, keys, kick, organ, palm, pitch, read, saw, snare, tick, tines, wave } from "./voices.js";
 
 const PAD = wave(Array.from({ length: 24 }, (_, k) => (k + 1) ** -1.15));
 const SOLO = wave([1, 0.3, 0.12, 0.05]);
-const MAKERS = { kick, snare, hat, ride: hat, keys, bell };
+const MAKERS = { kick, snare, hat, ride: hat, keys, bell, clap, tick, palm, organ, tines };
 const LAP = count(ROUND), GATHER = count(STRIKE), PASSAGE = count(PHRASE);
 
 /**
@@ -20,14 +22,15 @@ export function track(rate) {
   // The bass of each band, and the same without its ground note for the one that beats against it.
   const overs = Object.fromEntries(Object.entries(mixes).map(([name, { over }]) => [name, [wave(over), wave([0, ...over.slice(1)])]]));
 
-  /** What is struck is made when it is first needed, from its name: "kick deep", or with notes "keys deep 3,10,19,26". The last forty are kept. */
+  /** What is struck is made when it is first needed, from its name: "kick deep", or with notes "keys deep 3,10,19,26". The last sixty are kept. */
   const made = new Map();
   function sound(name) {
     const [kind, band, notes] = name.split(" "), recipe = mixes[band]?.kit[kind];
-    const data = made.get(name) ?? (notes ? MAKERS[kind](rate, notes.split(",").map(Number), recipe) : recipe ? MAKERS[kind](rate, recipe) : hat(rate, { hz: 6400, ring: 0.5, metal: 0.1 }));
+    const make = MAKERS[recipe?.by ?? kind];
+    const data = made.get(name) ?? (notes ? make(rate, notes.split(",").map(Number), recipe) : recipe ? make(rate, recipe) : hat(rate, { hz: 6400, ring: 0.5, metal: 0.1 }));
     made.delete(name);
     made.set(name, data);
-    if (made.size > 40) made.delete(made.keys().next().value);
+    if (made.size > 60) made.delete(made.keys().next().value);
     return data;
   }
 
@@ -37,6 +40,7 @@ export function track(rate) {
     n: 0, mix: null, voices: [], kicked: rate, duck: 0, bass: still(), line: still(),
     pad: { bank: 1, chords: [[], []], phases: Array.from({ length: 16 }, (_, i) => (i * 0.37) % 1), amps: [0, 0] },
     sweep: [[0, 0], [0, 0]], squelch: [[0, 0], [0, 0]], thin: 0, room: room(rate), tape: tape(rate),
+    wheel: wheel(rate), deep: [[0, 0], [0, 0]],
   };
 
   /** How much of the way to a goal one sample goes, to be nearly there after `seconds`. */
@@ -60,6 +64,52 @@ export function track(rate) {
     if (q >= GATHER - 4 && q < GATHER && desk.fill) start(`snare ${name}`, late, desk.fill * desk.snare * (0.3 + 0.15 * (q - GATHER + 4)), { room: 0.6 });
     if (q === GATHER && desk.crash) start("crash", 0, desk.crash, { room: 0.2 });
     return thump;
+  }
+
+  /**
+   * What hands strike in sixteenth `n`: for every stroke its sound, how many samples after the sixteenth it comes, how
+   * loud it is and where it goes. No two are alike, yet they are the same however often one asks.
+   */
+  function touch(n, mix, band) {
+    const { name, key, late, sixteenth, desk, hand } = band, toss = dice(n * 7919), list = [];
+    const at = (player, part = player, k = n) => (plays(player, (k % LAP) * SIXTEENTH, mix) && band[part][(k % LAP) % band[part].length]) || null;
+    const one = (count) => Math.floor(toss() * count); // of several takes
+    /** A stroke `after` seconds behind the beat, give or take `loose`, and as hard as `gain`, give or take `soft` of it. */
+    const add = (sound, gain, after, loose, soft, to) => list.push([sound, late * size * (n % 2) + (after + loose * draw(toss)) * rate, gain * (1 + soft * draw(toss)), to]);
+
+    const thump = at("kick"), crack = at("snare"), knock = at("snare", "rim"), ring = at("hat"), skin = at("ride"), laid = at("chord"), rung = at("chord", "top");
+    if (thump) add(`kick ${name}`, desk.kick * (0.55 + 0.45 * thump.hit), 0, 0, 0);
+    if (crack) add(`snare ${name} ${one(4)}`, desk.snare * crack.hit ** 1.4, 0.005, 0.003, 0, { room: 0.22 });
+    if (knock) add(`rim ${name} ${one(3)}`, desk.rim * knock.hit, 0, 0.005, 0, { pan: -0.22, room: 0.15 });
+    if (ring) add(`${ring.hit > 0.5 ? "hat" : "tip"} ${name} ${one(9)}`, desk.hat * ring.hit ** 1.3, 0.006, 0.004, 0, { pan: 0.14 });
+    // A shaker goes with the hats: out strong and back weak, and it rests in every eighth bar.
+    if (plays("hat", (n % LAP) * SIXTEENTH, mix) && (n >> 4) % 8 < 7) add(`shake ${name} ${one(9)}`, desk.shake * [0.5, 0.32, 1, 0.62][n % 4], 0, 0.005, 0.14, { pan: 0.32 });
+    if (skin) { const drum = skin.low ? "palm" : "ride"; add(`${drum} ${name} ${one(5)}`, desk[drum] * skin.hit, 0, 0.006, 0, { pan: -0.34, room: 0.3 }); }
+    if (laid?.hit) {
+      let long = 1;
+      while (long < 16 && at("chord", "chord", n + long)?.hit === 0) long++;
+      add(`keys ${name} ${chordAt(n % LAP, mix).voices.map((note) => note + key)},${Math.round(1000 * long * sixteenth)}`, desk.keys * laid.hit, 0.006, 0.005, 0.07, { bus: "keys" });
+    }
+    if (rung) add(`top ${name} ${rung.note + key},90`, desk.top * rung.hit, 0, 0.006, 0.12, { bus: "keys", pan: rung.note > 30 ? -0.35 : 0.4, room: 0.2 });
+
+    // The organ has one hand on it, so a note is let go before the next one comes.
+    const pressed = (k) => [at("bass", "bass", k), at("line", "line", k)].find((note) => note?.hit), place = (k) => hand.late * size * (k % 2) + slip(k) * rate;
+    const note = pressed(n);
+    if (note) {
+      const from = place(n), free = pressed(n + 1) ? (size + place(n + 1) - from) / rate - 0.012 : 1, wish = note.hit < 0.5 ? 0.062 : 0.118 + 0.011 * draw(toss) + (note.hit === 1 ? 0.006 : 0);
+      const gain = desk.organ * note.hit * (1 + 0.06 * draw(toss)), to = { bus: "organ", room: 0.45, echo: note.thrown ? desk.throw : 0 };
+      list.push([`organ ${name} ${note.note + key},${Math.round(1000 * Math.max(0.045, Math.min(wish, free)))}`, from, gain, to]);
+      if (note.crushed) list.push([`organ ${name} ${note.note + key - 2},28`, from - 0.036 * rate, 0.5 * gain, to]);
+    }
+    return list;
+  }
+
+  /** Starts what hands strike from here to the next sixteenth. What belongs to the next one may come before it. */
+  function hands(n, mix, band) {
+    for (const ahead of [0, 1]) for (const [name, late, gain, to] of touch(n + ahead, mix, band)) {
+      const from = Math.round(late) + ahead * size;
+      if (ahead ? from < size : from >= 0 || s.mix !== mix) start(name, Math.max(0, from), gain, to);
+    }
   }
 
   /** Adds every sounding voice to its buses and forgets the ones that have ended. */
@@ -163,20 +213,23 @@ export function track(rate) {
     const band = take(mix), before = take(s.mix ?? mix);
     if (size !== long(band)) {
       size = long(band);
-      buses = Object.fromEntries(["drums", "band", "keys", "room", "echo", "back"].map((name) => [name, [new Float32Array(size), new Float32Array(size)]]));
+      buses = Object.fromEntries(["drums", "band", "keys", "organ", "room", "echo", "back"].map((name) => [name, [new Float32Array(size), new Float32Array(size)]]));
     }
     for (const name in buses) for (const side of buses[name]) side.fill(0);
     const m = s.n % LAP, t = m * SIXTEENTH, k = Math.min(Math.floor(RAIN / PHRASE), Math.floor(m / PASSAGE)), into = t - k * PHRASE;
     const { desk, key } = band, was = before.desk, late = m % 2 ? Math.round(band.late * size) : 0;
     const wide = t < RAIN ? open(into) : 0.2 + into / 40, noteOf = (player) => (plays(player, t, mix) ? band[player][m % band[player].length] : null);
-    const thump = cue(m, late, mix, band);
+    const thump = band.hand ? plays("kick", t, mix) && strike(mix, "kick", m) : cue(m, late, mix, band);
+    if (band.hand) hands(s.n, mix, band);
+    const pipes = s.voices.some(({ bus }) => bus === "organ");
     strikes();
+    if (pipes) chorus(s.wheel, buses.organ[0], buses.organ, rate);
     bass(noteOf("bass"), late, was, desk, key, overs[before.name], overs[band.name]);
     line(m, noteOf("line"), late, was, desk, key, wide);
     pads(m, plays("chord", t, mix), was, desk, chordAt(m, mix), key);
 
     const dark = tuned(desk.low * (desk.high / desk.low) ** wide, rate), soft = near(0.0015);
-    const { drums, band: low, keys: chords } = buses;
+    const { drums, band: low, keys: chords, organ } = buses, foot = tuned(110, rate);
     for (let i = 0; i < size; i++) {
       if (thump && i === late) s.kicked = 0;
       s.duck += (Math.exp(-((s.kicked++ / (0.11 * rate)) ** 2)) - s.duck) * soft; // everything but the drums makes way for the kick
@@ -186,6 +239,10 @@ export function track(rate) {
       buses.room[0][i] += left * 0.35; buses.room[1][i] += right * 0.35;
       drums[0][i] = Math.tanh(push * drums[0][i]) / push ** 0.6 + (low[0][i] + left) * duck;
       drums[1][i] = Math.tanh(push * drums[1][i]) / push ** 0.6 + (low[1][i] + right) * duck;
+      if (pipes) for (const c of [0, 1]) {
+        const v = organ[c][i], deep = lowpass(s.deep[c], v, foot, 1.6);
+        drums[c][i] += deep * (1 - 0.65 * s.duck) + (v - deep) * (1 - 0.1 * s.duck); // only its foot makes way for the kick
+      }
       low[0][i] = duck;
     }
     echo(s.tape, buses.echo, buses.back, was, desk, was.gap * long(before), desk.gap * size);
